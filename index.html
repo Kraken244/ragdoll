@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ragdoll Sandbox</title>
+  </head>
+  <body>
+    <div id="scene"></div>
+
+    <div id="hud">
+      <div class="panel">
+        <h1>Ragdoll Sandbox</h1>
+        <div id="mode">Active Mode</div>
+        <div class="buttons">
+          <button id="modeBtn" type="button">Ragdoll (F)</button>
+          <button id="pushBtn" type="button">Push (H)</button>
+          <button id="resetBtn" type="button">Reset scene</button>
+          <button id="muteBtn" type="button">Sound: on (M)</button>
+        </div>
+        <p class="hint">
+          Click the scene to capture the mouse.<br />
+          WASD move · Shift run · Space jump<br />
+          F ragdoll · R recover · H push · M mute · wheel zoom
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
