@@ -1,0 +1,147 @@
+export type SegmentId =
+  | 'torso'
+  | 'head'
+  | 'upperArmL'
+  | 'forearmL'
+  | 'upperArmR'
+  | 'forearmR'
+  | 'thighL'
+  | 'shinL'
+  | 'thighR'
+  | 'shinR';
+
+export type Vec3Tuple = [number, number, number];
+
+export interface SegmentDef {
+  id: SegmentId;
+  shape: 'box' | 'ball';
+  /** Full dimensions for a box segment, in metres. */
+  size: Vec3Tuple;
+  /** Radius for a ball segment, in metres. */
+  radius: number;
+  /** Centre of the segment in the canonical standing pose, relative to the ground point under the character. */
+  canonicalCenter: Vec3Tuple;
+  color: string;
+  density: number;
+}
+
+export interface JointDef {
+  name: string;
+  a: SegmentId;
+  b: SegmentId;
+  /** Anchor on body A, relative to A's centre. */
+  anchorA: Vec3Tuple;
+  /** Anchor on body B, relative to B's centre. */
+  anchorB: Vec3Tuple;
+}
+
+export const SEGMENTS: SegmentDef[] = [
+  {
+    id: 'torso',
+    shape: 'box',
+    size: [0.42, 0.62, 0.24],
+    radius: 0,
+    canonicalCenter: [0, 1.18, 0],
+    color: '#2a9d8f',
+    density: 1.35,
+  },
+  {
+    id: 'head',
+    shape: 'ball',
+    size: [0.3, 0.3, 0.3],
+    radius: 0.15,
+    canonicalCenter: [0, 1.64, 0],
+    color: '#f2cc8f',
+    density: 0.9,
+  },
+  {
+    id: 'upperArmL',
+    shape: 'box',
+    size: [0.12, 0.34, 0.12],
+    radius: 0,
+    canonicalCenter: [-0.32, 1.2, 0],
+    color: '#277da1',
+    density: 0.85,
+  },
+  {
+    id: 'forearmL',
+    shape: 'box',
+    size: [0.1, 0.3, 0.1],
+    radius: 0,
+    canonicalCenter: [-0.32, 0.86, 0],
+    color: '#e8b07d',
+    density: 0.75,
+  },
+  {
+    id: 'upperArmR',
+    shape: 'box',
+    size: [0.12, 0.34, 0.12],
+    radius: 0,
+    canonicalCenter: [0.32, 1.2, 0],
+    color: '#277da1',
+    density: 0.85,
+  },
+  {
+    id: 'forearmR',
+    shape: 'box',
+    size: [0.1, 0.3, 0.1],
+    radius: 0,
+    canonicalCenter: [0.32, 0.86, 0],
+    color: '#e8b07d',
+    density: 0.75,
+  },
+  {
+    id: 'thighL',
+    shape: 'box',
+    size: [0.16, 0.42, 0.16],
+    radius: 0,
+    canonicalCenter: [-0.12, 0.68, 0],
+    color: '#4361ee',
+    density: 1.0,
+  },
+  {
+    id: 'shinL',
+    shape: 'box',
+    size: [0.13, 0.4, 0.13],
+    radius: 0,
+    canonicalCenter: [-0.12, 0.26, 0],
+    color: '#3a4a6b',
+    density: 0.85,
+  },
+  {
+    id: 'thighR',
+    shape: 'box',
+    size: [0.16, 0.42, 0.16],
+    radius: 0,
+    canonicalCenter: [0.12, 0.68, 0],
+    color: '#4361ee',
+    density: 1.0,
+  },
+  {
+    id: 'shinR',
+    shape: 'box',
+    size: [0.13, 0.4, 0.13],
+    radius: 0,
+    canonicalCenter: [0.12, 0.26, 0],
+    color: '#3a4a6b',
+    density: 0.85,
+  },
+];
+
+export const JOINTS: JointDef[] = [
+  { name: 'neck', a: 'torso', b: 'head', anchorA: [0, 0.31, 0], anchorB: [0, -0.15, 0] },
+  { name: 'shoulderL', a: 'torso', b: 'upperArmL', anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'elbowL', a: 'upperArmL', b: 'forearmL', anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
+  { name: 'shoulderR', a: 'torso', b: 'upperArmR', anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'elbowR', a: 'upperArmR', b: 'forearmR', anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
+  { name: 'hipL', a: 'torso', b: 'thighL', anchorA: [-0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'kneeL', a: 'thighL', b: 'shinL', anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
+  { name: 'hipR', a: 'torso', b: 'thighR', anchorA: [0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'kneeR', a: 'thighR', b: 'shinR', anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
+];
+
+export function getSegmentDef(id: SegmentId): SegmentDef {
+  const def = SEGMENTS.find((segment) => segment.id === id);
+  if (!def) throw new Error(`Unknown segment: ${id}`);
+  return def;
+}
