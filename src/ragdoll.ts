@@ -90,7 +90,8 @@ export function createRagdoll(
     const partB = parts.get(joint.b);
     if (!partA || !partB) throw new Error(`Missing ragdoll part for joint ${joint.name}`);
     const data = RAPIER.JointData.spherical(tupleToRapier(joint.anchorA), tupleToRapier(joint.anchorB));
-    world.createImpulseJoint(data, partA.body, partB.body, true);
+    const constraint = world.createImpulseJoint(data, partA.body, partB.body, true);
+    constraint.setContactsEnabled(false);
   }
 
   const handle: RagdollHandle = {
