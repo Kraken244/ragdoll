@@ -65,7 +65,7 @@ export function createRagdoll(
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(centre.x, centre.y, centre.z)
-        .setLinearDamping(0.08)
+        .setLinearDamping(0.01)
         .setAngularDamping(0.22),
     );
 
