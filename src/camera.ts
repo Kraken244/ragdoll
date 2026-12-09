@@ -13,6 +13,7 @@ export interface CameraHandle {
     focus: THREE.Vector3,
     world: RAPIER.World,
     excludeBody?: RAPIER.RigidBody,
+    filterPredicate?: (collider: RAPIER.Collider) => boolean,
   ) => void;
   getForward: (out: THREE.Vector3) => THREE.Vector3;
   getRight: (out: THREE.Vector3) => THREE.Vector3;
@@ -71,7 +72,13 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraHandle {
       smoothedFocus.copy(focus);
       hasFocus = true;
     },
-    update(deltaTime: number, focus: THREE.Vector3, world: RAPIER.World, excludeBody?: RAPIER.RigidBody) {
+    update(
+      deltaTime: number,
+      focus: THREE.Vector3,
+      world: RAPIER.World,
+      excludeBody?: RAPIER.RigidBody,
+      filterPredicate?: (collider: RAPIER.Collider) => boolean,
+    ) {
       if (!hasFocus) {
         smoothedFocus.copy(focus);
         hasFocus = true;
@@ -103,7 +110,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraHandle {
         undefined,
         undefined,
         excludeBody,
-        (collider) => collider.handle !== -1,
+        filterPredicate ?? ((collider) => collider.handle !== -1),
       );
       if (hit) {
         effectiveDistance = Math.max(0.45, hit.timeOfImpact - 0.18);

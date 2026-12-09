@@ -5,6 +5,7 @@ import { createRagdoll } from './ragdoll';
 import { createPlayer, type PlayerHandle } from './player';
 import { createCameraRig } from './camera';
 import { createInput } from './input';
+import { createSound } from './sound';
 import './style.css';
 
 const container = document.querySelector<HTMLDivElement>('#scene');
@@ -42,6 +43,7 @@ scene.add(sun);
 scene.add(sun.target);
 
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+const events = new RAPIER.EventQueue(true);
 const FIXED_STEP = 1 / 60;
 world.timestep = FIXED_STEP;
 
@@ -53,6 +55,8 @@ ragdoll.setEnabled(false);
 player.placeAt(SPAWN, 0);
 
 const input = createInput(renderer.domElement);
+const sound = createSound();
+let muted = false;
 const cameraRig = createCameraRig(camera);
 const initialFocus = player.getCapsulePosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.65, 0));
 cameraRig.snapTo(initialFocus, 0, 0.32, 5.2);
@@ -65,6 +69,13 @@ let lastSafeYaw = 0;
 
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
+const muteButton = document.querySelector<HTMLButtonElement>('#muteBtn');
+
+function setMuted(nextMuted: boolean): void {
+  muted = nextMuted;
+  sound.setMuted(muted);
+  if (muteButton) muteButton.textContent = muted ? 'Sound: off (M)' : 'Sound: on (M)';
+}
 
 function updateModeUI(): void {
   if (modeLabel) {
@@ -166,8 +177,11 @@ modeButton?.addEventListener('click', () => {
 });
 document.querySelector<HTMLButtonElement>('#pushBtn')?.addEventListener('click', pushCharacter);
 document.querySelector<HTMLButtonElement>('#resetBtn')?.addEventListener('click', resetScene);
+muteButton?.addEventListener('click', () => setMuted(!muted));
 
+window.addEventListener('pointerdown', () => sound.unlock());
 window.addEventListener('keydown', (event) => {
+  sound.unlock();
   if (event.repeat) return;
   if (event.code === 'KeyF') {
     if (mode === 'active') triggerRagdoll();
@@ -176,6 +190,8 @@ window.addEventListener('keydown', (event) => {
     recoverFromRagdoll();
   } else if (event.code === 'KeyH') {
     pushCharacter();
+  } else if (event.code === 'KeyM') {
+    setMuted(!muted);
   }
 });
 
@@ -209,16 +225,50 @@ renderer.setAnimationLoop(() => {
   accumulator += deltaTime;
   while (accumulator >= FIXED_STEP) {
     modeCooldown = Math.max(0, modeCooldown - FIXED_STEP);
+    const wasGrounded = mode === 'active' ? player.isGrounded() : false;
+    const verticalBeforeStep = mode === 'active' ? player.getVerticalVelocity() : 0;
+    let strongestRagdollForce = 0;
+    let strongestPropForce = 0;
 
     if (mode === 'active') {
       player.update(FIXED_STEP, move, cameraRig.yaw);
     }
 
-    world.step();
+    world.step(events);
+    events.drainContactForceEvents((event) => {
+      const force = event.totalForceMagnitude();
+      const handle1 = event.collider1();
+      const handle2 = event.collider2();
+      const firstIsRagdoll = ragdoll.colliderHandles.has(handle1);
+      const secondIsRagdoll = ragdoll.colliderHandles.has(handle2);
+      const firstIsProp = environment.propColliderHandles.has(handle1);
+      const secondIsProp = environment.propColliderHandles.has(handle2);
+
+      if ((firstIsRagdoll || secondIsRagdoll) && !(firstIsRagdoll && secondIsRagdoll)) {
+        strongestRagdollForce = Math.max(strongestRagdollForce, force);
+      }
+      if ((firstIsProp || secondIsProp) && !(firstIsRagdoll && secondIsRagdoll)) {
+        strongestPropForce = Math.max(strongestPropForce, force);
+      }
+    });
+
+    if (strongestRagdollForce > 8) {
+      const intensity = THREE.MathUtils.clamp(strongestRagdollForce / 180, 0, 1);
+      sound.thud(intensity);
+      if (strongestRagdollForce > 55) sound.pain(intensity);
+    }
+    if (strongestPropForce > 8) {
+      sound.impact(THREE.MathUtils.clamp(strongestPropForce / 140, 0, 1));
+    }
+
     environment.sync();
 
     if (mode === 'active') {
       player.syncVisual();
+
+      if (!wasGrounded && player.isGrounded() && verticalBeforeStep < -3.5) {
+        sound.thud(THREE.MathUtils.clamp(Math.abs(verticalBeforeStep) / 12, 0, 1));
+      }
 
       if (player.isGrounded()) {
         player.getGroundPosition(lastSafePosition);
@@ -228,6 +278,7 @@ renderer.setAnimationLoop(() => {
       const fallingTooFast = player.getVerticalVelocity() < -10.5 && !player.isGrounded();
       if (modeCooldown <= 0 && fallingTooFast) {
         triggerRagdoll();
+        ragdoll.sync();
       }
     } else {
       ragdoll.sync();
@@ -237,7 +288,13 @@ renderer.setAnimationLoop(() => {
   }
 
   focusPoint(focus);
-  cameraRig.update(deltaTime, focus, world, mode === 'active' ? player.body : undefined);
+  cameraRig.update(
+    deltaTime,
+    focus,
+    world,
+    mode === 'active' ? player.body : undefined,
+    mode === 'ragdoll' ? (collider) => !ragdoll.colliderHandles.has(collider.handle) : undefined,
+  );
 
   sun.position.copy(focus).add(new THREE.Vector3(8, 14, 7));
   sun.target.position.copy(focus);
