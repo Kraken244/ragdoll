@@ -29,6 +29,9 @@ export interface JointDef {
   name: string;
   a: SegmentId;
   b: SegmentId;
+  kind: 'ball' | 'hinge';
+  axis?: Vec3Tuple;
+  limits?: [number, number];
   /** Anchor on body A, relative to A's centre. */
   anchorA: Vec3Tuple;
   /** Anchor on body B, relative to B's centre. */
@@ -43,7 +46,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [0, 1.18, 0],
     color: '#2a9d8f',
-    density: 1.35,
+    density: 504,
   },
   {
     id: 'head',
@@ -52,7 +55,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0.15,
     canonicalCenter: [0, 1.64, 0],
     color: '#f2cc8f',
-    density: 0.9,
+    density: 318,
   },
   {
     id: 'upperArmL',
@@ -61,7 +64,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [-0.32, 1.2, 0],
     color: '#277da1',
-    density: 0.85,
+    density: 409,
   },
   {
     id: 'forearmL',
@@ -70,7 +73,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [-0.32, 0.86, 0],
     color: '#e8b07d',
-    density: 0.75,
+    density: 467,
   },
   {
     id: 'upperArmR',
@@ -79,7 +82,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [0.32, 1.2, 0],
     color: '#277da1',
-    density: 0.85,
+    density: 409,
   },
   {
     id: 'forearmR',
@@ -88,7 +91,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [0.32, 0.86, 0],
     color: '#e8b07d',
-    density: 0.75,
+    density: 467,
   },
   {
     id: 'thighL',
@@ -97,7 +100,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [-0.12, 0.68, 0],
     color: '#4361ee',
-    density: 1.0,
+    density: 977,
   },
   {
     id: 'shinL',
@@ -106,7 +109,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [-0.12, 0.26, 0],
     color: '#3a4a6b',
-    density: 0.85,
+    density: 518,
   },
   {
     id: 'thighR',
@@ -115,7 +118,7 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [0.12, 0.68, 0],
     color: '#4361ee',
-    density: 1.0,
+    density: 977,
   },
   {
     id: 'shinR',
@@ -124,20 +127,20 @@ export const SEGMENTS: SegmentDef[] = [
     radius: 0,
     canonicalCenter: [0.12, 0.26, 0],
     color: '#3a4a6b',
-    density: 0.85,
+    density: 518,
   },
 ];
 
 export const JOINTS: JointDef[] = [
-  { name: 'neck', a: 'torso', b: 'head', anchorA: [0, 0.31, 0], anchorB: [0, -0.15, 0] },
-  { name: 'shoulderL', a: 'torso', b: 'upperArmL', anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
-  { name: 'elbowL', a: 'upperArmL', b: 'forearmL', anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
-  { name: 'shoulderR', a: 'torso', b: 'upperArmR', anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
-  { name: 'elbowR', a: 'upperArmR', b: 'forearmR', anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
-  { name: 'hipL', a: 'torso', b: 'thighL', anchorA: [-0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
-  { name: 'kneeL', a: 'thighL', b: 'shinL', anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
-  { name: 'hipR', a: 'torso', b: 'thighR', anchorA: [0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
-  { name: 'kneeR', a: 'thighR', b: 'shinR', anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
+  { name: 'neck', a: 'torso', b: 'head', kind: 'ball', anchorA: [0, 0.31, 0], anchorB: [0, -0.15, 0] },
+  { name: 'shoulderL', a: 'torso', b: 'upperArmL', kind: 'ball', anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'elbowL', a: 'upperArmL', b: 'forearmL', kind: 'hinge', axis: [1, 0, 0], limits: [-0.05, 2.2], anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
+  { name: 'shoulderR', a: 'torso', b: 'upperArmR', kind: 'ball', anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'elbowR', a: 'upperArmR', b: 'forearmR', kind: 'hinge', axis: [1, 0, 0], limits: [-0.05, 2.2], anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
+  { name: 'hipL', a: 'torso', b: 'thighL', kind: 'ball', anchorA: [-0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'kneeL', a: 'thighL', b: 'shinL', kind: 'hinge', axis: [1, 0, 0], limits: [-2.2, 0.05], anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
+  { name: 'hipR', a: 'torso', b: 'thighR', kind: 'ball', anchorA: [0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'kneeR', a: 'thighR', b: 'shinR', kind: 'hinge', axis: [1, 0, 0], limits: [-2.2, 0.05], anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
 ];
 
 export function getSegmentDef(id: SegmentId): SegmentDef {

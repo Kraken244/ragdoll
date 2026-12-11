@@ -46,6 +46,7 @@ const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 const events = new RAPIER.EventQueue(true);
 const FIXED_STEP = 1 / 60;
 world.timestep = FIXED_STEP;
+world.numSolverIterations = 8;
 
 const environment = createEnvironment(world, scene);
 const SPAWN = new THREE.Vector3(0, 0, 5);
@@ -101,10 +102,8 @@ function focusPoint(out: THREE.Vector3): THREE.Vector3 {
 function triggerRagdoll(): void {
   if (mode !== 'active') return;
   const poses = player.collectSegmentPoses();
-  const velocity = player.getVelocity();
-  velocity.y = player.getVerticalVelocity();
   ragdoll.setEnabled(true);
-  ragdoll.applyPose(poses, velocity, player.getYawRate());
+  ragdoll.applyPose(poses);
   player.setEnabled(false);
   mode = 'ragdoll';
   updateModeUI();
@@ -264,7 +263,7 @@ renderer.setAnimationLoop(() => {
     environment.sync();
 
     if (mode === 'active') {
-      player.syncVisual();
+      player.syncVisual(FIXED_STEP);
 
       if (!wasGrounded && player.isGrounded() && verticalBeforeStep < -3.5) {
         sound.thud(THREE.MathUtils.clamp(Math.abs(verticalBeforeStep) / 12, 0, 1));

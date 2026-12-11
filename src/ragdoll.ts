@@ -5,6 +5,8 @@ import { JOINTS, SEGMENTS, type SegmentDef, type SegmentId } from './segments';
 export interface SegmentPose {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
+  linearVelocity: THREE.Vector3;
+  angularVelocity: THREE.Vector3;
 }
 
 export interface RagdollPart {
@@ -22,7 +24,7 @@ export interface RagdollHandle {
   isEnabled: () => boolean;
   sync: () => void;
   resetToCanonical: (groundPosition: THREE.Vector3, yaw: number) => void;
-  applyPose: (poses: Map<SegmentId, SegmentPose>, velocity: THREE.Vector3, yawRate: number) => void;
+  applyPose: (poses: Map<SegmentId, SegmentPose>) => void;
   push: (deltaVelocity: THREE.Vector3) => void;
   getTorsoPosition: (out: THREE.Vector3) => THREE.Vector3;
   getTorsoVelocity: () => THREE.Vector3;
@@ -74,7 +76,11 @@ export function createRagdoll(
         ? RAPIER.ColliderDesc.ball(def.radius)
         : RAPIER.ColliderDesc.cuboid(def.size[0] / 2, def.size[1] / 2, def.size[2] / 2);
     const collider = world.createCollider(
-      colliderDesc.setFriction(0.55).setRestitution(0.02).setDensity(def.density).setContactForceEventThreshold(1.2),
+      colliderDesc
+        .setFriction(0.55)
+        .setRestitution(0.02)
+        .setDensity(def.density)
+        .setContactForceEventThreshold(1.2),
       body,
     );
     colliderHandles.add(collider.handle);
@@ -89,8 +95,27 @@ export function createRagdoll(
     const partA = parts.get(joint.a);
     const partB = parts.get(joint.b);
     if (!partA || !partB) throw new Error(`Missing ragdoll part for joint ${joint.name}`);
-    const data = RAPIER.JointData.spherical(tupleToRapier(joint.anchorA), tupleToRapier(joint.anchorB));
+    let data: RAPIER.JointData;
+    if (joint.kind === 'hinge') {
+      if (!joint.axis || !joint.limits) throw new Error(`Missing hinge configuration for joint ${joint.name}`);
+      data = RAPIER.JointData.revolute(
+        tupleToRapier(joint.anchorA),
+        tupleToRapier(joint.anchorB),
+        tupleToRapier(joint.axis),
+      );
+    } else {
+      data = RAPIER.JointData.generic(
+        tupleToRapier(joint.anchorA),
+        tupleToRapier(joint.anchorB),
+        { x: 1, y: 0, z: 0 },
+        RAPIER.JointAxesMask.LinX | RAPIER.JointAxesMask.LinY | RAPIER.JointAxesMask.LinZ,
+      );
+    }
     const constraint = world.createImpulseJoint(data, partA.body, partB.body, true);
+    if (joint.kind === 'hinge' && joint.limits) {
+      const hinge = constraint as RAPIER.RevoluteImpulseJoint;
+      hinge.setLimits(joint.limits[0], joint.limits[1]);
+    }
     constraint.setContactsEnabled(false);
   }
 
@@ -135,15 +160,15 @@ export function createRagdoll(
         part.mesh.quaternion.copy(yawQuaternion);
       }
     },
-    applyPose(poses: Map<SegmentId, SegmentPose>, velocity: THREE.Vector3, yawRate: number) {
+    applyPose(poses: Map<SegmentId, SegmentPose>) {
       const lift = new THREE.Vector3(0, 0.015, 0);
       for (const part of parts.values()) {
         const pose = poses.get(part.id);
         if (!pose) continue;
         part.body.setTranslation(pose.position.clone().add(lift), true);
         part.body.setRotation(pose.quaternion, true);
-        part.body.setLinvel(velocity, true);
-        part.body.setAngvel({ x: 0, y: yawRate, z: 0 }, true);
+        part.body.setLinvel(pose.linearVelocity, true);
+        part.body.setAngvel(pose.angularVelocity, true);
         part.body.wakeUp();
       }
       handle.sync();

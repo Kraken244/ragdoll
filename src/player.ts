@@ -15,7 +15,7 @@ export interface PlayerHandle {
   collider: RAPIER.Collider;
   group: THREE.Group;
   update: (deltaTime: number, move: PlayerMoveInput, cameraYaw: number) => void;
-  syncVisual: () => void;
+  syncVisual: (deltaTime: number) => void;
   setEnabled: (enabled: boolean) => void;
   placeAt: (groundPosition: THREE.Vector3, yaw: number) => void;
   getGroundPosition: (out: THREE.Vector3) => THREE.Vector3;
@@ -105,6 +105,11 @@ export function createPlayer(
   scene.add(group);
 
   const meshes = new Map<SegmentId, THREE.Mesh>();
+  const previousSegmentPoses = new Map<SegmentId, SegmentPose>();
+  const segmentVelocities = new Map<
+    SegmentId,
+    { linear: THREE.Vector3; angular: THREE.Vector3 }
+  >();
 
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 0.87, 0);
@@ -207,6 +212,54 @@ export function createPlayer(
     group.position.set(translation.x, translation.y - CAPSULE_CENTER_HEIGHT, translation.z);
     group.rotation.set(0, yaw, 0);
     group.updateMatrixWorld(true);
+  }
+
+  function updateSegmentVelocities(deltaTime: number): void {
+    group.updateMatrixWorld(true);
+    for (const [id, mesh] of meshes) {
+      const current = {
+        position: new THREE.Vector3(),
+        quaternion: new THREE.Quaternion(),
+      };
+      mesh.getWorldPosition(current.position);
+      mesh.getWorldQuaternion(current.quaternion);
+
+      const previous = previousSegmentPoses.get(id);
+      const velocity = segmentVelocities.get(id) ?? {
+        linear: new THREE.Vector3(),
+        angular: new THREE.Vector3(),
+      };
+      if (previous && deltaTime > 0) {
+        velocity.linear.copy(current.position).sub(previous.position).multiplyScalar(1 / deltaTime);
+        const rotationDelta = current.quaternion.clone().multiply(previous.quaternion.clone().invert()).normalize();
+        if (rotationDelta.w < 0) {
+          rotationDelta.set(-rotationDelta.x, -rotationDelta.y, -rotationDelta.z, -rotationDelta.w);
+        }
+        const sinHalfAngle = Math.hypot(rotationDelta.x, rotationDelta.y, rotationDelta.z);
+        if (sinHalfAngle > 1e-6) {
+          velocity.angular
+            .set(rotationDelta.x, rotationDelta.y, rotationDelta.z)
+            .multiplyScalar((2 * Math.atan2(sinHalfAngle, rotationDelta.w)) / (sinHalfAngle * deltaTime));
+        } else {
+          velocity.angular.set(0, 0, 0);
+        }
+      } else {
+        velocity.linear.set(0, 0, 0);
+        velocity.angular.set(0, 0, 0);
+      }
+
+      previousSegmentPoses.set(id, {
+        position: current.position.clone(),
+        quaternion: current.quaternion.clone(),
+        linearVelocity: new THREE.Vector3(),
+        angularVelocity: new THREE.Vector3(),
+      });
+      segmentVelocities.set(id, velocity);
+    }
+  }
+
+  function resetSegmentVelocities(): void {
+    updateSegmentVelocities(0);
   }
 
   function applyProceduralPose(deltaTime: number): void {
@@ -336,9 +389,10 @@ export function createPlayer(
 
       applyProceduralPose(deltaTime);
     },
-    syncVisual() {
+    syncVisual(deltaTime: number) {
       if (!enabled) return;
       syncVisualInternal();
+      updateSegmentVelocities(deltaTime);
     },
     setEnabled(nextEnabled: boolean) {
       enabled = nextEnabled;
@@ -367,6 +421,7 @@ export function createPlayer(
       capsuleBody.setTranslation(centre, true);
       capsuleBody.setNextKinematicTranslation(centre);
       syncVisualInternal();
+      resetSegmentVelocities();
     },
     getGroundPosition(out: THREE.Vector3) {
       const translation = capsuleBody.translation();
@@ -399,7 +454,13 @@ export function createPlayer(
         const quaternion = new THREE.Quaternion();
         mesh.getWorldPosition(position);
         mesh.getWorldQuaternion(quaternion);
-        poses.set(id, { position, quaternion });
+        const velocity = segmentVelocities.get(id);
+        poses.set(id, {
+          position,
+          quaternion,
+          linearVelocity: velocity?.linear.clone() ?? new THREE.Vector3(),
+          angularVelocity: velocity?.angular.clone() ?? new THREE.Vector3(),
+        });
       }
       return poses;
     },
