@@ -120,13 +120,22 @@ export function createPlayer(
   torsoPivot.add(torsoMesh);
   meshes.set('torso', torsoMesh);
 
-  const neckPivot = new THREE.Group();
-  neckPivot.position.set(0, 0.62, 0);
-  torsoPivot.add(neckPivot);
-  neckPivot.add(jointSphere(0.075));
+  const neckYawPivot = new THREE.Group();
+  neckYawPivot.position.set(0, 0.62, 0);
+  torsoPivot.add(neckYawPivot);
+
+  const neckMesh = segmentMesh('neck');
+  neckMesh.position.set(0, 0.04, 0);
+  neckYawPivot.add(neckMesh);
+  meshes.set('neck', neckMesh);
+
+  const neckPitchPivot = new THREE.Group();
+  neckPitchPivot.position.set(0, 0.04, 0);
+  neckYawPivot.add(neckPitchPivot);
+
   const headMesh = segmentMesh('head');
-  headMesh.position.set(0, 0.15, 0);
-  neckPivot.add(headMesh);
+  headMesh.position.set(0, 0.11, 0);
+  neckPitchPivot.add(headMesh);
   meshes.set('head', headMesh);
 
   function buildArm(side: 'L' | 'R'): { shoulder: THREE.Group; elbow: THREE.Group } {
@@ -190,7 +199,7 @@ export function createPlayer(
   const legL = buildLeg('L');
   const legR = buildLeg('R');
 
-  const pivots = [torsoPivot, neckPivot, armL.shoulder, armL.elbow, armR.shoulder, armR.elbow, legL.hip, legL.knee, legR.hip, legR.knee];
+  const pivots = [torsoPivot, neckYawPivot, neckPitchPivot, armL.shoulder, armL.elbow, armR.shoulder, armR.elbow, legL.hip, legL.knee, legR.hip, legR.knee];
 
   let enabled = true;
   let yaw = 0;
@@ -312,7 +321,8 @@ export function createPlayer(
     armL.elbow.rotation.x = THREE.MathUtils.damp(armL.elbow.rotation.x, elbowL, lambda, deltaTime);
     armR.elbow.rotation.x = THREE.MathUtils.damp(armR.elbow.rotation.x, elbowR, lambda, deltaTime);
     torsoPivot.rotation.x = THREE.MathUtils.damp(torsoPivot.rotation.x, torsoLean, lambda, deltaTime);
-    neckPivot.rotation.x = THREE.MathUtils.damp(neckPivot.rotation.x, -torsoLean * 0.7, lambda, deltaTime);
+    neckYawPivot.rotation.y = THREE.MathUtils.damp(neckYawPivot.rotation.y, 0, lambda, deltaTime);
+    neckPitchPivot.rotation.x = THREE.MathUtils.damp(neckPitchPivot.rotation.x, -torsoLean * 0.7, lambda, deltaTime);
 
     const bob = grounded ? Math.abs(Math.sin(walkPhase)) * 0.025 * speedAmount : 0;
     torsoPivot.position.y = THREE.MathUtils.damp(torsoPivot.position.y, 0.87 + bob, 12, deltaTime);

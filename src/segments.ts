@@ -1,5 +1,6 @@
 export type SegmentId =
   | 'torso'
+  | 'neck'
   | 'head'
   | 'upperArmL'
   | 'forearmL'
@@ -56,6 +57,15 @@ export const SEGMENTS: SegmentDef[] = [
     canonicalCenter: [0, 1.64, 0],
     color: '#f2cc8f',
     density: 318,
+  },
+  {
+    id: 'neck',
+    shape: 'box',
+    size: [0.1, 0.1, 0.09],
+    radius: 0,
+    canonicalCenter: [0, 1.53, 0],
+    color: '#d9a066',
+    density: 409,
   },
   {
     id: 'upperArmL',
@@ -132,7 +142,8 @@ export const SEGMENTS: SegmentDef[] = [
 ];
 
 export const JOINTS: JointDef[] = [
-  { name: 'neck', a: 'torso', b: 'head', kind: 'ball', anchorA: [0, 0.31, 0], anchorB: [0, -0.15, 0] },
+  { name: 'neckYaw', a: 'torso', b: 'neck', kind: 'hinge', axis: [0, 1, 0], limits: [-Math.PI / 3, Math.PI / 3], anchorA: [0, 0.31, 0], anchorB: [0, -0.04, 0] },
+  { name: 'neckPitch', a: 'neck', b: 'head', kind: 'hinge', axis: [1, 0, 0], limits: [-35 * Math.PI / 180, 25 * Math.PI / 180], anchorA: [0, 0.05, 0], anchorB: [0, -0.06, 0] },
   { name: 'shoulderL', a: 'torso', b: 'upperArmL', kind: 'ball', anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
   { name: 'elbowL', a: 'upperArmL', b: 'forearmL', kind: 'hinge', axis: [1, 0, 0], limits: [-0.05, 2.2], anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
   { name: 'shoulderR', a: 'torso', b: 'upperArmR', kind: 'ball', anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
