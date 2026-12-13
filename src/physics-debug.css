@@ -1,11 +1,6 @@
 #physics-debug-panel {
-  position: fixed;
-  right: 14px;
-  top: 14px;
-  z-index: 20;
-  width: min(390px, calc(100vw - 28px));
-  max-height: calc(100vh - 28px);
-  overflow: auto;
+  flex: 0 0 auto;
+  width: 100%;
   padding: 12px;
   border: 1px solid rgba(20, 32, 44, 0.22);
   border-radius: 12px;
@@ -14,11 +9,33 @@
   box-shadow: 0 8px 28px rgba(20, 32, 44, 0.2);
   font: 12px/1.45 system-ui, sans-serif;
   backdrop-filter: blur(8px);
+  pointer-events: auto;
 }
 
-#physics-debug-panel h2 {
-  margin: 0 0 8px;
+.debug-panel-summary {
+  cursor: pointer;
   font-size: 15px;
+  font-weight: 750;
+  line-height: 1.3;
+  list-style: none;
+}
+
+.debug-panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.debug-panel-summary::after {
+  float: right;
+  content: '+';
+  color: #435364;
+}
+
+.debug-panel[open] > .debug-panel-summary::after {
+  content: '−';
+}
+
+.debug-panel-content {
+  padding-top: 8px;
 }
 
 #physics-debug-panel select,
@@ -79,4 +96,14 @@
 
 #physics-debug-panel .debug-status[data-severity='CRITICAL'] {
   color: #ad2632;
+}
+
+@media (max-width: 600px) {
+  #physics-debug-panel {
+    padding: 10px;
+  }
+
+  #physics-debug-panel .debug-row select {
+    min-width: 120px;
+  }
 }

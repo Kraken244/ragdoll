@@ -82,29 +82,35 @@ export function createPhysicsDiagnostics(options: PhysicsDiagnosticsOptions): Ph
   const panel = document.createElement('section');
   panel.id = 'physics-debug-panel';
   panel.innerHTML = `
-    <h2>Physics QA &amp; Debug</h2>
-    <div class="debug-row">
-      <label><input id="physicsDebugEnabled" type="checkbox"> Debug Mode</label>
-      <select id="physicsQaScenario" aria-label="Physics QA scenario"></select>
-      <button id="physicsQaRun" type="button">Run</button>
-    </div>
-    <div class="debug-row">
-      <label for="physicsStressJoint">Joint stress target</label>
-      <select id="physicsStressJoint" aria-label="Joint stress target"></select>
-      <button id="physicsReportExport" type="button">Export JSON</button>
-    </div>
-    <div id="physicsQaStatus" class="debug-status" data-severity="NORMAL">Ready · diagnostics are observational</div>
-    <details open>
-      <summary>Selected body / joint</summary>
-      <pre id="physicsSelection">Click a body or joint marker in Debug Mode.</pre>
+    <details class="debug-panel">
+      <summary class="debug-panel-summary">Physics QA &amp; Debug</summary>
+      <div class="debug-panel-content">
+        <div class="debug-row">
+          <label><input id="physicsDebugEnabled" type="checkbox"> Debug Mode</label>
+          <select id="physicsQaScenario" aria-label="Physics QA scenario"></select>
+          <button id="physicsQaRun" type="button">Run</button>
+        </div>
+        <div class="debug-row">
+          <label for="physicsStressJoint">Joint stress target</label>
+          <select id="physicsStressJoint" aria-label="Joint stress target"></select>
+          <button id="physicsReportExport" type="button">Export JSON</button>
+        </div>
+        <div id="physicsQaStatus" class="debug-status" data-severity="NORMAL">Ready · diagnostics are observational</div>
+        <details open>
+          <summary>Selected body / joint</summary>
+          <pre id="physicsSelection">Click a body or joint marker in Debug Mode.</pre>
+        </details>
+        <details>
+          <summary>Latest metrics and anomalies</summary>
+          <pre id="physicsMetrics">Waiting for the first fixed physics step.</pre>
+        </details>
+        <p>Click a bone or joint anchor to inspect it. X/Y/Z axes use red/green/blue.</p>
+      </div>
     </details>
-    <details>
-      <summary>Latest metrics and anomalies</summary>
-      <pre id="physicsMetrics">Waiting for the first fixed physics step.</pre>
-    </details>
-    <p>Click a bone or joint anchor to inspect it. X/Y/Z axes use red/green/blue.</p>
   `;
-  document.body.appendChild(panel);
+  const panelStack = document.querySelector<HTMLDivElement>('#panelStack');
+  if (!panelStack) throw new Error('Missing #panelStack for physics diagnostics');
+  panelStack.appendChild(panel);
 
   const debugToggle = panel.querySelector<HTMLInputElement>('#physicsDebugEnabled');
   const scenarioSelect = panel.querySelector<HTMLSelectElement>('#physicsQaScenario');

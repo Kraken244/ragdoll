@@ -1,3 +1,17 @@
+# Ragdoll Environment Expansion v0.4.0
+
+## Environment and controls
+
+- Expanded the existing testing ground with uneven raised terrain, multiple sloped surfaces, elevated platforms, a railed bridge, varied stair configurations, additional physics boxes, and dynamic cylindrical barrels.
+- R now toggles between Active and Ragdoll modes; recovery continues to use collision-safe placement. Removed Q from keyboard handling and all visible control hints.
+- Moved the Sandbox and Physics QA & Debug panels into a shared left-side stack. Each panel can collapse independently, with compact summaries, scroll-safe layout, and narrower-screen sizing.
+- Preserved the existing map, visual style, Physics Monitor, QA scenarios, debug tools, knee-motor experiment, and mannequin.
+
+## Validation notes
+
+- Character anatomy, ragdoll colliders, joints, damping, friction, restitution, and solver settings were not changed.
+- New dynamic props use their own rigid bodies and colliders; existing environment objects remain in place.
+
 # Ragdoll Physics Monitor v0.3.0
 
 ## Physics observability

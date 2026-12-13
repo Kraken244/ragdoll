@@ -119,11 +119,11 @@ function updateModeUI(): void {
     modeLabel.classList.toggle('ragdoll', mode === 'ragdoll');
   }
   if (modeButton) {
-    modeButton.textContent = mode === 'active' ? 'Ragdoll (R)' : 'Recover (Q)';
+    modeButton.textContent = mode === 'active' ? 'Ragdoll (R)' : 'Recover (R)';
   }
   const hint = document.querySelector<HTMLParagraphElement>('.hint');
   if (hint) {
-    hint.innerHTML = 'Click the scene to capture the mouse.<br />WASD move · Shift run · Space jump<br />R ragdoll · Q recover · H push · M mute · wheel zoom';
+    hint.innerHTML = 'Click the scene to capture the mouse.<br />WASD move · Shift run · Space jump<br />R ragdoll / recover · H push · M mute · wheel zoom';
   }
 }
 
@@ -303,8 +303,7 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat) return;
   if (event.code === 'KeyR') {
     if (mode === 'active') triggerRagdoll();
-  } else if (event.code === 'KeyQ') {
-    if (mode === 'ragdoll') recoverFromRagdoll();
+    else recoverFromRagdoll();
   } else if (event.code === 'KeyH') {
     pushCharacter();
   } else if (event.code === 'KeyM') {
