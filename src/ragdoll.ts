@@ -44,6 +44,14 @@ export interface RagdollHandle {
   getTorsoForwardYaw: () => number;
 }
 
+const SELF_COLLISION_EXCLUSIONS: ReadonlyArray<readonly [SegmentId, SegmentId]> = [
+  ['torso', 'head'],
+  ['torso', 'forearmL'],
+  ['torso', 'forearmR'],
+  ['thighL', 'forearmL'],
+  ['thighR', 'forearmR'],
+];
+
 function tupleToRapier(values: [number, number, number]): RAPIER.Vector {
   return { x: values[0], y: values[1], z: values[2] };
 }
@@ -114,6 +122,20 @@ export function createRagdoll(
     mesh.position.copy(centre);
     scene.add(mesh);
     parts.set(def.id, { id: def.id, def, body, collider, mesh });
+  }
+
+  const collisionGroupByPart = new Map(
+    SEGMENTS.map((definition, index) => [definition.id, 1 << index]),
+  );
+  for (const part of parts.values()) {
+    const membership = collisionGroupByPart.get(part.id);
+    if (membership === undefined) throw new Error(`Missing collision group for ${part.id}`);
+    let filter = 0xffff;
+    for (const [partA, partB] of SELF_COLLISION_EXCLUSIONS) {
+      if (partA === part.id) filter &= ~(collisionGroupByPart.get(partB) ?? 0);
+      if (partB === part.id) filter &= ~(collisionGroupByPart.get(partA) ?? 0);
+    }
+    part.collider.setCollisionGroups((membership << 16) | filter);
   }
 
   const visualMeshes = new Map<SegmentId, THREE.Mesh>();

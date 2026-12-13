@@ -7,6 +7,7 @@ import { createCameraRig } from './camera';
 import { createInput } from './input';
 import { createSound } from './sound';
 import { createPhysicsDiagnostics } from './physics-diagnostics';
+import { ContactImpactGate } from './contact-impact-gate';
 import './style.css';
 
 const container = document.querySelector<HTMLDivElement>('#scene');
@@ -68,6 +69,7 @@ let mode: Mode = 'active';
 let modeCooldown = 0;
 let lastSafePosition = SPAWN.clone();
 let lastSafeYaw = 0;
+const contactImpactGate = new ContactImpactGate();
 
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
@@ -140,6 +142,7 @@ function focusPoint(out: THREE.Vector3): THREE.Vector3 {
 
 function triggerRagdoll(): void {
   if (mode !== 'active') return;
+  contactImpactGate.clear();
   const poses = player.collectSegmentPoses();
   ragdoll.setEnabled(true);
   ragdoll.applyPose(poses);
@@ -233,6 +236,7 @@ function recoverFromRagdoll(): boolean {
   }
   ragdoll.setEnabled(false);
   player.setEnabled(true);
+  contactImpactGate.clear();
   player.placeAt(recovery.position, recovery.yaw);
   mode = 'active';
   modeCooldown = 0.35;
@@ -251,6 +255,7 @@ function pushCharacter(): void {
 }
 
 function resetScene(): void {
+  contactImpactGate.clear();
   mode = 'active';
   modeCooldown = 0;
   ragdoll.setEnabled(false);
@@ -344,7 +349,6 @@ renderer.setAnimationLoop(() => {
     modeCooldown = Math.max(0, modeCooldown - FIXED_STEP);
     const wasGrounded = mode === 'active' ? player.isGrounded() : false;
     const verticalBeforeStep = mode === 'active' ? player.getVerticalVelocity() : 0;
-    let strongestRagdollForce = 0;
     let strongestPropForce = 0;
 
     if (mode === 'active') {
@@ -364,9 +368,6 @@ renderer.setAnimationLoop(() => {
       const firstIsProp = environment.propColliderHandles.has(handle1);
       const secondIsProp = environment.propColliderHandles.has(handle2);
 
-      if ((firstIsRagdoll || secondIsRagdoll) && !(firstIsRagdoll && secondIsRagdoll)) {
-        strongestRagdollForce = Math.max(strongestRagdollForce, force);
-      }
       if ((firstIsProp || secondIsProp) && !(firstIsRagdoll && secondIsRagdoll)) {
         strongestPropForce = Math.max(strongestPropForce, force);
       }
@@ -375,10 +376,16 @@ renderer.setAnimationLoop(() => {
       collisionEvents.push({ colliderA: handle1, colliderB: handle2, started });
     });
 
-    if (strongestRagdollForce > 8) {
-      const intensity = THREE.MathUtils.clamp(strongestRagdollForce / 180, 0, 1);
+    const strongestNewRagdollImpact = contactImpactGate.consume(
+      contactEvents,
+      collisionEvents,
+      ragdoll.colliderHandles,
+      8,
+    );
+    if (strongestNewRagdollImpact > 8) {
+      const intensity = THREE.MathUtils.clamp(strongestNewRagdollImpact / 180, 0, 1);
       sound.thud(intensity);
-      if (strongestRagdollForce > 55) sound.pain(intensity);
+      if (strongestNewRagdollImpact > 55) sound.pain(intensity);
     }
     if (strongestPropForce > 8) {
       sound.impact(THREE.MathUtils.clamp(strongestPropForce / 140, 0, 1));
