@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { JOINTS, SEGMENTS, type SegmentDef, type SegmentId } from './segments';
+import { addMannequinDetails, getMannequinColor } from './mannequin-visuals';
+import type { JointRuntimeInfo, KneeMotorRuntimeState } from './physics-diagnostics-types';
 
 export interface SegmentPose {
   position: THREE.Vector3;
@@ -17,14 +19,25 @@ export interface RagdollPart {
   mesh: THREE.Mesh;
 }
 
+export interface KneeMotorControl {
+  enabled: boolean;
+  targetAngle: number;
+  stiffness: number;
+  damping: number;
+}
+
 export interface RagdollHandle {
   parts: Map<SegmentId, RagdollPart>;
+  joints: Map<string, JointRuntimeInfo>;
   colliderHandles: Set<number>;
+  readonly leftKneeJoint: RAPIER.RevoluteImpulseJoint;
   setEnabled: (enabled: boolean) => void;
   isEnabled: () => boolean;
   sync: () => void;
   resetToCanonical: (groundPosition: THREE.Vector3, yaw: number) => void;
   applyPose: (poses: Map<SegmentId, SegmentPose>) => void;
+  setLeftKneeMotorControl: (control: KneeMotorControl) => void;
+  getLeftKneeMotorState: () => KneeMotorRuntimeState;
   push: (deltaVelocity: THREE.Vector3) => void;
   getTorsoPosition: (out: THREE.Vector3) => THREE.Vector3;
   getTorsoVelocity: () => THREE.Vector3;
@@ -37,7 +50,7 @@ function tupleToRapier(values: [number, number, number]): RAPIER.Vector {
 
 function createMesh(def: SegmentDef): THREE.Mesh {
   const material = new THREE.MeshStandardMaterial({
-    color: def.color,
+    color: getMannequinColor(def.id),
     roughness: 0.68,
     metalness: 0.03,
   });
@@ -57,7 +70,18 @@ export function createRagdoll(
   groundPosition: THREE.Vector3,
 ): RagdollHandle {
   const parts = new Map<SegmentId, RagdollPart>();
+  const joints = new Map<string, JointRuntimeInfo>();
   const colliderHandles = new Set<number>();
+  let leftKneeJoint: RAPIER.RevoluteImpulseJoint | null = null;
+  let leftKneeLimits: [number, number] | null = null;
+  let leftKneeDef: (typeof JOINTS)[number] | null = null;
+  let kneeMotorState: KneeMotorRuntimeState = {
+    enabled: false,
+    targetAngle: null,
+    stiffness: null,
+    damping: null,
+    model: null,
+  };
   let enabled = true;
 
   for (const def of SEGMENTS) {
@@ -80,7 +104,8 @@ export function createRagdoll(
         .setFriction(0.55)
         .setRestitution(0.02)
         .setDensity(def.density)
-        .setContactForceEventThreshold(1.2),
+        .setContactForceEventThreshold(1.2)
+        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),
       body,
     );
     colliderHandles.add(collider.handle);
@@ -90,6 +115,10 @@ export function createRagdoll(
     scene.add(mesh);
     parts.set(def.id, { id: def.id, def, body, collider, mesh });
   }
+
+  const visualMeshes = new Map<SegmentId, THREE.Mesh>();
+  for (const part of parts.values()) visualMeshes.set(part.id, part.mesh);
+  addMannequinDetails(visualMeshes);
 
   for (const joint of JOINTS) {
     const partA = parts.get(joint.a);
@@ -112,16 +141,76 @@ export function createRagdoll(
       );
     }
     const constraint = world.createImpulseJoint(data, partA.body, partB.body, true);
+    joints.set(joint.name, {
+      definition: joint,
+      joint: constraint,
+    });
     if (joint.kind === 'hinge' && joint.limits) {
       const hinge = constraint as RAPIER.RevoluteImpulseJoint;
       hinge.setLimits(joint.limits[0], joint.limits[1]);
+      if (joint.name === 'kneeL') {
+        leftKneeJoint = hinge;
+        leftKneeLimits = joint.limits;
+        leftKneeDef = joint;
+      }
     }
     constraint.setContactsEnabled(false);
   }
 
+  const kneeSetup = (() => {
+    const def = leftKneeDef;
+    if (!leftKneeJoint || !leftKneeLimits || !def || !def.axis) {
+      throw new Error('Missing left knee revolute joint configuration');
+    }
+    const partA = parts.get(def.a);
+    const partB = parts.get(def.b);
+    if (!partA || !partB) throw new Error('Missing left knee rigid bodies');
+    return {
+      joint: leftKneeJoint,
+      limits: leftKneeLimits,
+      def,
+      axis: def.axis,
+      partA,
+      partB,
+    };
+  })();
+  let kneeJoint = kneeSetup.joint;
+  const kneeLimits = kneeSetup.limits;
+  let leftKneeMotorActive = false;
+
+  function restorePassiveLeftKneeJoint(): void {
+    world.removeImpulseJoint(kneeJoint, true);
+    const passiveJoint = world.createImpulseJoint(
+      RAPIER.JointData.revolute(
+        tupleToRapier(kneeSetup.def.anchorA),
+        tupleToRapier(kneeSetup.def.anchorB),
+        tupleToRapier(kneeSetup.axis),
+      ),
+      kneeSetup.partA.body,
+      kneeSetup.partB.body,
+      true,
+    ) as RAPIER.RevoluteImpulseJoint;
+    passiveJoint.setLimits(kneeLimits[0], kneeLimits[1]);
+    passiveJoint.setContactsEnabled(false);
+    kneeJoint = passiveJoint;
+    joints.set('kneeL', {
+      definition: kneeSetup.def,
+      joint: passiveJoint,
+    });
+    leftKneeMotorActive = false;
+    kneeMotorState = {
+      ...kneeMotorState,
+      enabled: false,
+    };
+  }
+
   const handle: RagdollHandle = {
     parts,
+    joints,
     colliderHandles,
+    get leftKneeJoint() {
+      return kneeJoint;
+    },
     setEnabled(nextEnabled: boolean) {
       enabled = nextEnabled;
       for (const part of parts.values()) {
@@ -172,6 +261,40 @@ export function createRagdoll(
         part.body.wakeUp();
       }
       handle.sync();
+    },
+    setLeftKneeMotorControl(control: KneeMotorControl) {
+      if (
+        !Number.isFinite(control.targetAngle) ||
+        !Number.isFinite(control.stiffness) ||
+        !Number.isFinite(control.damping) ||
+        control.stiffness < 0 ||
+        control.damping < 0
+      ) {
+        throw new RangeError('Knee motor target must be finite; stiffness and damping must be finite and non-negative');
+      }
+
+      const targetAngle = THREE.MathUtils.clamp(control.targetAngle, kneeLimits[0], kneeLimits[1]);
+      if (control.enabled) {
+        if (control.stiffness === 0 && control.damping === 0) {
+          if (leftKneeMotorActive) restorePassiveLeftKneeJoint();
+          return;
+        }
+        kneeJoint.configureMotorModel(RAPIER.MotorModel.ForceBased);
+        kneeJoint.configureMotorPosition(targetAngle, control.stiffness, control.damping);
+        leftKneeMotorActive = true;
+        kneeMotorState = {
+          enabled: true,
+          targetAngle,
+          stiffness: control.stiffness,
+          damping: control.damping,
+          model: 'ForceBased',
+        };
+      } else if (leftKneeMotorActive) {
+        restorePassiveLeftKneeJoint();
+      }
+    },
+    getLeftKneeMotorState() {
+      return { ...kneeMotorState };
     },
     push(deltaVelocity: THREE.Vector3) {
       for (const part of parts.values()) {

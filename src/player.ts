@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getSegmentDef, type SegmentId } from './segments';
 import type { SegmentPose } from './ragdoll';
+import { addMannequinDetails, getMannequinColor } from './mannequin-visuals';
 
 export interface PlayerMoveInput {
   forward: number;
@@ -43,10 +44,10 @@ function dampAngle(current: number, target: number, lambda: number, dt: number):
   return current + delta * (1 - Math.exp(-lambda * dt));
 }
 
-function segmentMesh(id: SegmentId, jointColor = '#334155'): THREE.Mesh {
+function segmentMesh(id: SegmentId): THREE.Mesh {
   const def = getSegmentDef(id);
   const material = new THREE.MeshStandardMaterial({
-    color: jointColor === '#334155' && def.shape === 'ball' ? def.color : def.color,
+    color: getMannequinColor(id),
     roughness: 0.65,
     metalness: 0.03,
   });
@@ -57,15 +58,6 @@ function segmentMesh(id: SegmentId, jointColor = '#334155'): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  return mesh;
-}
-
-function jointSphere(radius: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 16, 12),
-    new THREE.MeshStandardMaterial({ color: '#263241', roughness: 0.55 }),
-  );
-  mesh.castShadow = true;
   return mesh;
 }
 
@@ -146,7 +138,6 @@ export function createPlayer(
     const shoulder = new THREE.Group();
     shoulder.position.set(sign * 0.32, 0.51, 0);
     torsoPivot.add(shoulder);
-    shoulder.add(jointSphere(0.085));
 
     const upperMesh = segmentMesh(upperId);
     upperMesh.position.set(0, -0.17, 0);
@@ -156,7 +147,6 @@ export function createPlayer(
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.34, 0);
     shoulder.add(elbow);
-    elbow.add(jointSphere(0.065));
 
     const foreMesh = segmentMesh(foreId);
     foreMesh.position.set(0, -0.15, 0);
@@ -174,7 +164,6 @@ export function createPlayer(
     const hip = new THREE.Group();
     hip.position.set(sign * 0.12, 0.03, 0);
     torsoPivot.add(hip);
-    hip.add(jointSphere(0.095));
 
     const thighMesh = segmentMesh(thighId);
     thighMesh.position.set(0, -0.21, 0);
@@ -184,7 +173,6 @@ export function createPlayer(
     const knee = new THREE.Group();
     knee.position.set(0, -0.42, 0);
     hip.add(knee);
-    knee.add(jointSphere(0.08));
 
     const shinMesh = segmentMesh(shinId);
     shinMesh.position.set(0, -0.2, 0);
@@ -198,6 +186,8 @@ export function createPlayer(
   const armR = buildArm('R');
   const legL = buildLeg('L');
   const legR = buildLeg('R');
+
+  addMannequinDetails(meshes);
 
   const pivots = [torsoPivot, neckYawPivot, neckPitchPivot, armL.shoulder, armL.elbow, armR.shoulder, armR.elbow, legL.hip, legL.knee, legR.hip, legR.knee];
 

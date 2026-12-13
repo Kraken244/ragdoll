@@ -6,6 +6,7 @@ import { createPlayer, type PlayerHandle } from './player';
 import { createCameraRig } from './camera';
 import { createInput } from './input';
 import { createSound } from './sound';
+import { createPhysicsDiagnostics } from './physics-diagnostics';
 import './style.css';
 
 const container = document.querySelector<HTMLDivElement>('#scene');
@@ -71,6 +72,40 @@ let lastSafeYaw = 0;
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
 const muteButton = document.querySelector<HTMLButtonElement>('#muteBtn');
+const kneeMotorEnabled = document.querySelector<HTMLInputElement>('#kneeMotorEnabled');
+const kneeMotorTarget = document.querySelector<HTMLInputElement>('#kneeMotorTarget');
+const kneeMotorStiffness = document.querySelector<HTMLInputElement>('#kneeMotorStiffness');
+const kneeMotorDamping = document.querySelector<HTMLInputElement>('#kneeMotorDamping');
+const kneeMotorTargetValue = document.querySelector<HTMLOutputElement>('#kneeMotorTargetValue');
+const kneeMotorStiffnessValue = document.querySelector<HTMLOutputElement>('#kneeMotorStiffnessValue');
+const kneeMotorDampingValue = document.querySelector<HTMLOutputElement>('#kneeMotorDampingValue');
+
+function updateKneeMotorExperiment(): void {
+  if (
+    !kneeMotorEnabled ||
+    !kneeMotorTarget ||
+    !kneeMotorStiffness ||
+    !kneeMotorDamping ||
+    !kneeMotorTargetValue ||
+    !kneeMotorStiffnessValue ||
+    !kneeMotorDampingValue
+  ) {
+    return;
+  }
+
+  const targetDegrees = Number(kneeMotorTarget.value);
+  const stiffness = Number(kneeMotorStiffness.value);
+  const damping = Number(kneeMotorDamping.value);
+  kneeMotorTargetValue.value = `${targetDegrees}°`;
+  kneeMotorStiffnessValue.value = stiffness.toFixed(1);
+  kneeMotorDampingValue.value = damping.toFixed(1);
+  ragdoll.setLeftKneeMotorControl({
+    enabled: kneeMotorEnabled.checked,
+    targetAngle: THREE.MathUtils.degToRad(targetDegrees),
+    stiffness,
+    damping,
+  });
+}
 
 function setMuted(nextMuted: boolean): void {
   muted = nextMuted;
@@ -84,7 +119,11 @@ function updateModeUI(): void {
     modeLabel.classList.toggle('ragdoll', mode === 'ragdoll');
   }
   if (modeButton) {
-    modeButton.textContent = mode === 'active' ? 'Ragdoll (F)' : 'Recover (R)';
+    modeButton.textContent = mode === 'active' ? 'Ragdoll (R)' : 'Recover (Q)';
+  }
+  const hint = document.querySelector<HTMLParagraphElement>('.hint');
+  if (hint) {
+    hint.innerHTML = 'Click the scene to capture the mouse.<br />WASD move · Shift run · Space jump<br />R ragdoll · Q recover · H push · M mute · wheel zoom';
   }
 }
 
@@ -109,35 +148,89 @@ function triggerRagdoll(): void {
   updateModeUI();
 }
 
-function findRecoveryPoint(): { position: THREE.Vector3; yaw: number } {
+function findRecoveryPoint(): { position: THREE.Vector3; yaw: number } | null {
   const torsoPosition = ragdoll.getTorsoPosition(new THREE.Vector3());
-  const origin = torsoPosition.clone().add(new THREE.Vector3(0, 0.75, 0));
-  const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
-  const hit = world.castRayAndGetNormal(
-    ray,
-    9,
-    true,
+  const recoveryYaw = ragdoll.getTorsoForwardYaw();
+  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), recoveryYaw);
+  const rotationValue = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
+  const shape = player.collider.shape;
+  const capsuleCenterOffset =
+    player.body.translation().y - player.getGroundPosition(new THREE.Vector3()).y;
+  const candidates: Array<[number, number]> = [[0, 0]];
+  for (const radius of [0.45, 0.9, 1.35, 1.8]) {
+    for (let index = 0; index < 8; index += 1) {
+      const angle = (index / 8) * Math.PI * 2;
+      candidates.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+    }
+  }
+
+  for (const [offsetX, offsetZ] of candidates) {
+    const origin = new THREE.Vector3(
+      torsoPosition.x + offsetX,
+      Math.max(torsoPosition.y + 2, 8),
+      torsoPosition.z + offsetZ,
+    );
+    const hit = world.castRayAndGetNormal(
+      new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 }),
+      24,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (collider) =>
+        !ragdoll.colliderHandles.has(collider.handle) &&
+        collider.handle !== player.collider.handle,
+    );
+    if (!hit || hit.normal.y <= 0.35) continue;
+
+    const groundPosition = new THREE.Vector3(
+      origin.x,
+      origin.y - hit.timeOfImpact + 0.04,
+      origin.z,
+    );
+    const capsuleCenter = {
+      x: groundPosition.x,
+      y: groundPosition.y + capsuleCenterOffset,
+      z: groundPosition.z,
+    };
+    const occupied = world.intersectionWithShape(
+      capsuleCenter,
+      rotationValue,
+      shape,
+      undefined,
+      undefined,
+      player.collider,
+      undefined,
+      (collider) => !ragdoll.colliderHandles.has(collider.handle),
+    );
+    if (!occupied) return { position: groundPosition, yaw: recoveryYaw };
+  }
+
+  const fallbackOccupied = world.intersectionWithShape(
+    {
+      x: lastSafePosition.x,
+      y: lastSafePosition.y + capsuleCenterOffset,
+      z: lastSafePosition.z,
+    },
+    rotationValue,
+    shape,
     undefined,
     undefined,
-    undefined,
+    player.collider,
     undefined,
     (collider) => !ragdoll.colliderHandles.has(collider.handle),
   );
-
-  if (hit && hit.normal.y > 0.35) {
-    const groundY = origin.y - hit.timeOfImpact;
-    return {
-      position: new THREE.Vector3(torsoPosition.x, groundY + 0.03, torsoPosition.z),
-      yaw: ragdoll.getTorsoForwardYaw(),
-    };
-  }
-
-  return { position: lastSafePosition.clone(), yaw: lastSafeYaw };
+  return fallbackOccupied ? null : { position: lastSafePosition.clone(), yaw: lastSafeYaw };
 }
 
-function recoverFromRagdoll(): void {
-  if (mode !== 'ragdoll') return;
+function recoverFromRagdoll(): boolean {
+  if (mode !== 'ragdoll') return false;
   const recovery = findRecoveryPoint();
+  if (!recovery) {
+    if (modeLabel) modeLabel.textContent = 'Recovery blocked · no clear space';
+    return false;
+  }
   ragdoll.setEnabled(false);
   player.setEnabled(true);
   player.placeAt(recovery.position, recovery.yaw);
@@ -147,6 +240,7 @@ function recoverFromRagdoll(): void {
   lastSafeYaw = recovery.yaw;
   updateModeUI();
   cameraRig.snapTo(focusPoint(new THREE.Vector3()), cameraRig.yaw, cameraRig.pitch, cameraRig.distance);
+  return true;
 }
 
 function pushCharacter(): void {
@@ -177,16 +271,40 @@ modeButton?.addEventListener('click', () => {
 document.querySelector<HTMLButtonElement>('#pushBtn')?.addEventListener('click', pushCharacter);
 document.querySelector<HTMLButtonElement>('#resetBtn')?.addEventListener('click', resetScene);
 muteButton?.addEventListener('click', () => setMuted(!muted));
+kneeMotorEnabled?.addEventListener('change', updateKneeMotorExperiment);
+kneeMotorTarget?.addEventListener('input', updateKneeMotorExperiment);
+kneeMotorStiffness?.addEventListener('input', updateKneeMotorExperiment);
+kneeMotorDamping?.addEventListener('input', updateKneeMotorExperiment);
+updateKneeMotorExperiment();
+
+const diagnostics = createPhysicsDiagnostics({
+  world,
+  scene,
+  camera,
+  canvas: renderer.domElement,
+  fixedStep: FIXED_STEP,
+  ragdoll,
+  player,
+  environment,
+  input,
+  getMode: () => mode,
+  resetScene,
+  enterRagdoll: triggerRagdoll,
+  recover: recoverFromRagdoll,
+  setMode(nextMode) {
+    mode = nextMode;
+    updateModeUI();
+  },
+});
 
 window.addEventListener('pointerdown', () => sound.unlock());
 window.addEventListener('keydown', (event) => {
   sound.unlock();
   if (event.repeat) return;
-  if (event.code === 'KeyF') {
+  if (event.code === 'KeyR') {
     if (mode === 'active') triggerRagdoll();
-    else recoverFromRagdoll();
-  } else if (event.code === 'KeyR') {
-    recoverFromRagdoll();
+  } else if (event.code === 'KeyQ') {
+    if (mode === 'ragdoll') recoverFromRagdoll();
   } else if (event.code === 'KeyH') {
     pushCharacter();
   } else if (event.code === 'KeyM') {
@@ -223,6 +341,7 @@ renderer.setAnimationLoop(() => {
 
   accumulator += deltaTime;
   while (accumulator >= FIXED_STEP) {
+    diagnostics.beforeStep();
     modeCooldown = Math.max(0, modeCooldown - FIXED_STEP);
     const wasGrounded = mode === 'active' ? player.isGrounded() : false;
     const verticalBeforeStep = mode === 'active' ? player.getVerticalVelocity() : 0;
@@ -230,14 +349,17 @@ renderer.setAnimationLoop(() => {
     let strongestPropForce = 0;
 
     if (mode === 'active') {
-      player.update(FIXED_STEP, move, cameraRig.yaw);
+      player.update(FIXED_STEP, diagnostics.moveInput(move), cameraRig.yaw);
     }
 
     world.step(events);
+    const contactEvents: Array<{ colliderA: number; colliderB: number; force: number }> = [];
+    const collisionEvents: Array<{ colliderA: number; colliderB: number; started: boolean }> = [];
     events.drainContactForceEvents((event) => {
       const force = event.totalForceMagnitude();
       const handle1 = event.collider1();
       const handle2 = event.collider2();
+      contactEvents.push({ colliderA: handle1, colliderB: handle2, force });
       const firstIsRagdoll = ragdoll.colliderHandles.has(handle1);
       const secondIsRagdoll = ragdoll.colliderHandles.has(handle2);
       const firstIsProp = environment.propColliderHandles.has(handle1);
@@ -249,6 +371,9 @@ renderer.setAnimationLoop(() => {
       if ((firstIsProp || secondIsProp) && !(firstIsRagdoll && secondIsRagdoll)) {
         strongestPropForce = Math.max(strongestPropForce, force);
       }
+    });
+    events.drainCollisionEvents((handle1, handle2, started) => {
+      collisionEvents.push({ colliderA: handle1, colliderB: handle2, started });
     });
 
     if (strongestRagdollForce > 8) {
@@ -283,6 +408,7 @@ renderer.setAnimationLoop(() => {
       ragdoll.sync();
     }
 
+    diagnostics.afterStep(contactEvents, collisionEvents);
     accumulator -= FIXED_STEP;
   }
 
@@ -300,4 +426,5 @@ renderer.setAnimationLoop(() => {
   sun.target.updateMatrixWorld();
 
   renderer.render(scene, camera);
+  diagnostics.updateRender();
 });

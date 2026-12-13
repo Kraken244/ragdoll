@@ -5,6 +5,7 @@ import type { Vec3Tuple } from './segments';
 export interface EnvironmentHandle {
   sync: () => void;
   resetProps: () => void;
+  groundColliderHandle: number;
   propColliderHandles: Set<number>;
   staticColliderHandles: Set<number>;
 }
@@ -45,7 +46,7 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
     position: Vec3Tuple,
     color: string,
     rotation: Vec3Tuple = [0, 0, 0],
-  ): void {
+  ): RAPIER.Collider {
     const euler = new THREE.Euler(rotation[0], rotation[1], rotation[2]);
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed()
@@ -66,6 +67,7 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
+    return collider;
   }
 
   function addSteps(
@@ -160,7 +162,7 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
   }
 
   // Ground and low boundary walls.
-  addStaticBox([44, 1, 44], [0, -0.5, 0], '#687786');
+  const groundCollider = addStaticBox([44, 1, 44], [0, -0.5, 0], '#687786');
   addStaticBox([44, 1, 0.5], [0, 0.5, -20], '#8393a5');
   addStaticBox([44, 1, 0.5], [0, 0.5, 20], '#8393a5');
   addStaticBox([0.5, 1, 44], [-20, 0.5, 0], '#8393a5');
@@ -202,6 +204,7 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
   addDynamicBall(0.45, [-1.7, 0.5, 4.3], '#5777a8');
 
   return {
+    groundColliderHandle: groundCollider.handle,
     propColliderHandles,
     staticColliderHandles,
     sync() {
