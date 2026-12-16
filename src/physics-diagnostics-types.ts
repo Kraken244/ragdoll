@@ -107,6 +107,9 @@ export interface JointRuntimeInfo {
     kind: 'ball' | 'hinge';
     axis?: [number, number, number];
     limits?: [number, number];
+    angularLimits?: {
+      x: [number, number];
+    };
   };
   joint: RAPIER.ImpulseJoint;
 }

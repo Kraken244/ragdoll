@@ -33,6 +33,9 @@ export interface JointDef {
   kind: 'ball' | 'hinge';
   axis?: Vec3Tuple;
   limits?: [number, number];
+  angularLimits?: {
+    x: [number, number];
+  };
   /** Anchor on body A, relative to A's centre. */
   anchorA: Vec3Tuple;
   /** Anchor on body B, relative to B's centre. */
@@ -144,13 +147,13 @@ export const SEGMENTS: SegmentDef[] = [
 export const JOINTS: JointDef[] = [
   { name: 'neckYaw', a: 'torso', b: 'neck', kind: 'hinge', axis: [0, 1, 0], limits: [-Math.PI / 3, Math.PI / 3], anchorA: [0, 0.31, 0], anchorB: [0, -0.04, 0] },
   { name: 'neckPitch', a: 'neck', b: 'head', kind: 'hinge', axis: [1, 0, 0], limits: [-35 * Math.PI / 180, 25 * Math.PI / 180], anchorA: [0, 0.05, 0], anchorB: [0, -0.06, 0] },
-  { name: 'shoulderL', a: 'torso', b: 'upperArmL', kind: 'ball', anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'shoulderL', a: 'torso', b: 'upperArmL', kind: 'ball', angularLimits: { x: [-Math.PI / 2, Math.PI / 2] }, anchorA: [-0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
   { name: 'elbowL', a: 'upperArmL', b: 'forearmL', kind: 'hinge', axis: [1, 0, 0], limits: [-0.05, 2.2], anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
-  { name: 'shoulderR', a: 'torso', b: 'upperArmR', kind: 'ball', anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
+  { name: 'shoulderR', a: 'torso', b: 'upperArmR', kind: 'ball', angularLimits: { x: [-Math.PI / 2, Math.PI / 2] }, anchorA: [0.32, 0.2, 0], anchorB: [0, 0.17, 0] },
   { name: 'elbowR', a: 'upperArmR', b: 'forearmR', kind: 'hinge', axis: [1, 0, 0], limits: [-0.05, 2.2], anchorA: [0, -0.17, 0], anchorB: [0, 0.15, 0] },
-  { name: 'hipL', a: 'torso', b: 'thighL', kind: 'ball', anchorA: [-0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'hipL', a: 'torso', b: 'thighL', kind: 'ball', angularLimits: { x: [-Math.PI / 2, Math.PI / 2] }, anchorA: [-0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
   { name: 'kneeL', a: 'thighL', b: 'shinL', kind: 'hinge', axis: [1, 0, 0], limits: [-2.2, 0.05], anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
-  { name: 'hipR', a: 'torso', b: 'thighR', kind: 'ball', anchorA: [0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
+  { name: 'hipR', a: 'torso', b: 'thighR', kind: 'ball', angularLimits: { x: [-Math.PI / 2, Math.PI / 2] }, anchorA: [0.12, -0.28, 0], anchorB: [0, 0.21, 0] },
   { name: 'kneeR', a: 'thighR', b: 'shinR', kind: 'hinge', axis: [1, 0, 0], limits: [-2.2, 0.05], anchorA: [0, -0.21, 0], anchorB: [0, 0.2, 0] },
 ];
 

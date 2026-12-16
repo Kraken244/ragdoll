@@ -46,10 +46,6 @@ export interface RagdollHandle {
 
 const SELF_COLLISION_EXCLUSIONS: ReadonlyArray<readonly [SegmentId, SegmentId]> = [
   ['torso', 'head'],
-  ['torso', 'forearmL'],
-  ['torso', 'forearmR'],
-  ['thighL', 'forearmL'],
-  ['thighR', 'forearmR'],
 ];
 
 function tupleToRapier(values: [number, number, number]): RAPIER.Vector {
@@ -154,13 +150,26 @@ export function createRagdoll(
         tupleToRapier(joint.anchorB),
         tupleToRapier(joint.axis),
       );
+    } else if (!joint.angularLimits) {
+      throw new Error(`Missing angular limits for ball joint ${joint.name}`);
     } else {
-      data = RAPIER.JointData.generic(
-        tupleToRapier(joint.anchorA),
-        tupleToRapier(joint.anchorB),
-        { x: 1, y: 0, z: 0 },
-        RAPIER.JointAxesMask.LinX | RAPIER.JointAxesMask.LinY | RAPIER.JointAxesMask.LinZ,
-      );
+      const constraint = world.createImpulseJoint(
+        RAPIER.JointData.revolute(
+          tupleToRapier(joint.anchorA),
+          tupleToRapier(joint.anchorB),
+          { x: 1, y: 0, z: 0 },
+        ),
+        partA.body,
+        partB.body,
+        true,
+      ) as RAPIER.RevoluteImpulseJoint;
+      constraint.setLimits(joint.angularLimits.x[0], joint.angularLimits.x[1]);
+      constraint.setContactsEnabled(false);
+      joints.set(joint.name, {
+        definition: joint,
+        joint: constraint,
+      });
+      continue;
     }
     const constraint = world.createImpulseJoint(data, partA.body, partB.body, true);
     joints.set(joint.name, {

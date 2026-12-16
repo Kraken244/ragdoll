@@ -215,7 +215,7 @@ export class PhysicsMonitor {
       let angularVelocity: number | null = null;
       let limits: [number, number] | null = null;
       let limitViolation = 0;
-      if (definition.kind === 'hinge') {
+      if (definition.kind === 'hinge' || definition.angularLimits) {
         angle = THREE.MathUtils.euclideanModulo(
           2 * Math.atan2(relativeRotation.x, relativeRotation.w) + Math.PI,
           Math.PI * 2,
@@ -223,9 +223,10 @@ export class PhysicsMonitor {
         const omegaA = rapierVector(bodyA.angvel());
         const omegaB = rapierVector(bodyB.angvel());
         angularVelocity = omegaB.sub(omegaA).dot(worldAxisA);
-        if (definition.limits) {
-          limits = definition.limits;
-          limitViolation = Math.max(limits[0] - angle, 0, angle - limits[1]);
+        const angularRange = definition.limits ?? definition.angularLimits?.x;
+        if (angularRange) {
+          limits = angularRange;
+          limitViolation = Math.max(angularRange[0] - angle, 0, angle - angularRange[1]);
         }
       }
 
@@ -233,7 +234,9 @@ export class PhysicsMonitor {
         id === 'kneeL' ? this.ragdoll.getLeftKneeMotorState() : null;
       metrics.push({
         id,
-        type: RAPIER.JointType[joint.type()] ?? joint.type().toString(),
+        type: definition.kind === 'ball'
+          ? 'Ball/hinge (bounded X-axis)'
+          : (RAPIER.JointType[joint.type()] ?? joint.type().toString()),
         bodyA: definition.a,
         bodyB: definition.b,
         localAxisA: tuple3(localAxisA),
