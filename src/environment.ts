@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Vec3Tuple } from './segments';
+import type { PhysicsColliderIdentity, PhysicsMotionType } from './physics-events';
 
 export interface EnvironmentHandle {
   sync: () => void;
@@ -8,6 +9,13 @@ export interface EnvironmentHandle {
   groundColliderHandle: number;
   propColliderHandles: Set<number>;
   staticColliderHandles: Set<number>;
+  collisionRegistrations: EnvironmentColliderRegistration[];
+}
+
+export interface EnvironmentColliderRegistration {
+  collider: RAPIER.Collider;
+  body: RAPIER.RigidBody;
+  identity: PhysicsColliderIdentity;
 }
 
 interface DynamicProp {
@@ -39,7 +47,31 @@ function rapierRotation(rotation: THREE.Euler): RAPIER.Rotation {
 export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): EnvironmentHandle {
   const propColliderHandles = new Set<number>();
   const staticColliderHandles = new Set<number>();
+  const collisionRegistrations: EnvironmentColliderRegistration[] = [];
   const props: DynamicProp[] = [];
+  let staticColliderIndex = 0;
+  let boxPropIndex = 0;
+  let ballPropIndex = 0;
+  let barrelPropIndex = 0;
+
+  function registerCollisionCollider(
+    collider: RAPIER.Collider,
+    body: RAPIER.RigidBody,
+    entityId: string,
+    motionType: PhysicsMotionType,
+  ): void {
+    collisionRegistrations.push({
+      collider,
+      body,
+      identity: {
+        entityId,
+        colliderId: `${entityId}/collider`,
+        bodyPart: null,
+        surfaceType: 'Unknown',
+        motionType,
+      },
+    });
+  }
 
   function addStaticBox(
     size: Vec3Tuple,
@@ -56,10 +88,17 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
     const collider = world.createCollider(
       RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
         .setFriction(0.85)
-        .setRestitution(0),
+        .setRestitution(0)
+        .setActiveEvents(
+          RAPIER.ActiveEvents.COLLISION_EVENTS |
+          RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+        ),
       body,
     );
     staticColliderHandles.add(collider.handle);
+    const entityId = `environment:static:${staticColliderIndex.toString().padStart(3, '0')}`;
+    staticColliderIndex += 1;
+    registerCollisionCollider(collider, body, entityId, 'fixed');
 
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), material(color));
     mesh.position.set(position[0], position[1], position[2]);
@@ -114,10 +153,17 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
         .setFriction(0.7)
         .setRestitution(0.08)
         .setDensity(0.8)
-        .setContactForceEventThreshold(1.5),
+        .setContactForceEventThreshold(1.5)
+        .setActiveEvents(
+          RAPIER.ActiveEvents.COLLISION_EVENTS |
+          RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+        ),
       body,
     );
     propColliderHandles.add(collider.handle);
+    const entityId = `environment:prop:box:${boxPropIndex.toString().padStart(3, '0')}`;
+    boxPropIndex += 1;
+    registerCollisionCollider(collider, body, entityId, 'dynamic');
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), material(color));
     mesh.position.set(position[0], position[1], position[2]);
     mesh.rotation.copy(euler);
@@ -144,10 +190,17 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
         .setFriction(0.65)
         .setRestitution(0.25)
         .setDensity(0.7)
-        .setContactForceEventThreshold(1.5),
+        .setContactForceEventThreshold(1.5)
+        .setActiveEvents(
+          RAPIER.ActiveEvents.COLLISION_EVENTS |
+          RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+        ),
       body,
     );
     propColliderHandles.add(collider.handle);
+    const entityId = `environment:prop:ball:${ballPropIndex.toString().padStart(3, '0')}`;
+    ballPropIndex += 1;
+    registerCollisionCollider(collider, body, entityId, 'dynamic');
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 20), material(color));
     mesh.position.set(position[0], position[1], position[2]);
     mesh.castShadow = true;
@@ -173,10 +226,17 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
         .setFriction(0.7)
         .setRestitution(0.08)
         .setDensity(0.8)
-        .setContactForceEventThreshold(1.5),
+        .setContactForceEventThreshold(1.5)
+        .setActiveEvents(
+          RAPIER.ActiveEvents.COLLISION_EVENTS |
+          RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+        ),
       body,
     );
     propColliderHandles.add(collider.handle);
+    const entityId = `environment:prop:barrel:${barrelPropIndex.toString().padStart(3, '0')}`;
+    barrelPropIndex += 1;
+    registerCollisionCollider(collider, body, entityId, 'dynamic');
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(radius, radius, height, 20),
       material(color),
@@ -263,6 +323,7 @@ export function createEnvironment(world: RAPIER.World, scene: THREE.Scene): Envi
     groundColliderHandle: groundCollider.handle,
     propColliderHandles,
     staticColliderHandles,
+    collisionRegistrations,
     sync() {
       for (const prop of props) {
         const translation = prop.body.translation();

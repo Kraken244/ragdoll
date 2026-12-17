@@ -78,7 +78,11 @@ export function createPlayer(
       .setFriction(0.15)
       .setRestitution(0)
       .setDensity(1)
-      .setContactForceEventThreshold(1.5),
+      .setContactForceEventThreshold(1.5)
+      .setActiveEvents(
+        RAPIER.ActiveEvents.COLLISION_EVENTS |
+        RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+      ),
     capsuleBody,
   );
 

@@ -10,6 +10,8 @@ interface CollisionEvent {
   started: boolean;
 }
 
+type PairMatch = 'exactly-one' | 'at-least-one';
+
 function pairKey(colliderA: number, colliderB: number): string {
   return colliderA < colliderB
     ? `${colliderA}:${colliderB}`
@@ -26,14 +28,18 @@ export class ContactImpactGate {
   consume(
     contactEvents: readonly ContactForce[],
     collisionEvents: readonly CollisionEvent[],
-    ragdollColliders: ReadonlySet<number>,
+    trackedColliders: ReadonlySet<number>,
     threshold: number,
+    pairMatch: PairMatch = 'exactly-one',
   ): number {
     let strongestNewImpact = 0;
     for (const event of contactEvents) {
-      const ragdollA = ragdollColliders.has(event.colliderA);
-      const ragdollB = ragdollColliders.has(event.colliderB);
-      if (ragdollA === ragdollB || event.force <= threshold) continue;
+      const colliderAIsTracked = trackedColliders.has(event.colliderA);
+      const colliderBIsTracked = trackedColliders.has(event.colliderB);
+      const matchesPair = pairMatch === 'exactly-one'
+        ? colliderAIsTracked !== colliderBIsTracked
+        : colliderAIsTracked || colliderBIsTracked;
+      if (!matchesPair || event.force <= threshold) continue;
 
       const key = pairKey(event.colliderA, event.colliderB);
       if (this.soundedPairs.has(key)) continue;

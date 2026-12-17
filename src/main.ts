@@ -7,7 +7,10 @@ import { createCameraRig } from './camera';
 import { createInput } from './input';
 import { createSound } from './sound';
 import { createPhysicsDiagnostics } from './physics-diagnostics';
-import { ContactImpactGate } from './contact-impact-gate';
+import { RapierCollisionAdapter } from './rapier-collision-adapter';
+import { CollisionEpisodeTracker } from './collision-episode-tracker';
+import { AudioEventProcessor } from './audio-event-processor';
+import { AudioVoiceManager } from './audio-voice-manager';
 import './style.css';
 
 const container = document.querySelector<HTMLDivElement>('#scene');
@@ -69,7 +72,34 @@ let mode: Mode = 'active';
 let modeCooldown = 0;
 let lastSafePosition = SPAWN.clone();
 let lastSafeYaw = 0;
-const contactImpactGate = new ContactImpactGate();
+const rapierCollisionAdapter = new RapierCollisionAdapter(world, FIXED_STEP);
+const collisionEpisodeTracker = new CollisionEpisodeTracker();
+const audioEventProcessor = new AudioEventProcessor();
+let audioVoiceManager: AudioVoiceManager | null = null;
+const playerEntityId = 'character:player-0';
+rapierCollisionAdapter.registerCollider(player.collider, player.body, {
+  entityId: playerEntityId,
+  colliderId: `${playerEntityId}/controller-capsule`,
+  bodyPart: null,
+  surfaceType: 'Unknown',
+  motionType: 'kinematic',
+});
+for (const part of ragdoll.parts.values()) {
+  rapierCollisionAdapter.registerCollider(part.collider, part.body, {
+    entityId: playerEntityId,
+    colliderId: `${playerEntityId}/ragdoll/${part.id}`,
+    bodyPart: part.id,
+    surfaceType: 'Unknown',
+    motionType: 'dynamic',
+  });
+}
+for (const registration of environment.collisionRegistrations) {
+  rapierCollisionAdapter.registerCollider(
+    registration.collider,
+    registration.body,
+    registration.identity,
+  );
+}
 
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
@@ -142,7 +172,6 @@ function focusPoint(out: THREE.Vector3): THREE.Vector3 {
 
 function triggerRagdoll(): void {
   if (mode !== 'active') return;
-  contactImpactGate.clear();
   const poses = player.collectSegmentPoses();
   ragdoll.setEnabled(true);
   ragdoll.applyPose(poses);
@@ -236,7 +265,6 @@ function recoverFromRagdoll(): boolean {
   }
   ragdoll.setEnabled(false);
   player.setEnabled(true);
-  contactImpactGate.clear();
   player.placeAt(recovery.position, recovery.yaw);
   mode = 'active';
   modeCooldown = 0.35;
@@ -255,7 +283,10 @@ function pushCharacter(): void {
 }
 
 function resetScene(): void {
-  contactImpactGate.clear();
+  collisionEpisodeTracker.clear();
+  audioEventProcessor.clear();
+  audioVoiceManager?.dispose();
+  audioVoiceManager = null;
   mode = 'active';
   modeCooldown = 0;
   ragdoll.setEnabled(false);
@@ -347,58 +378,68 @@ renderer.setAnimationLoop(() => {
   while (accumulator >= FIXED_STEP) {
     diagnostics.beforeStep();
     modeCooldown = Math.max(0, modeCooldown - FIXED_STEP);
-    const wasGrounded = mode === 'active' ? player.isGrounded() : false;
-    const verticalBeforeStep = mode === 'active' ? player.getVerticalVelocity() : 0;
-    let strongestPropForce = 0;
 
     if (mode === 'active') {
       player.update(FIXED_STEP, diagnostics.moveInput(move), cameraRig.yaw);
     }
 
+    rapierCollisionAdapter.capturePreStep();
     world.step(events);
     const contactEvents: Array<{ colliderA: number; colliderB: number; force: number }> = [];
     const collisionEvents: Array<{ colliderA: number; colliderB: number; started: boolean }> = [];
+    const contactForceEvents: Array<{
+      colliderA: number;
+      colliderB: number;
+      totalForce: readonly [number, number, number];
+      totalForceMagnitude: number;
+      maxForce: number;
+      maxForceDirection: readonly [number, number, number];
+    }> = [];
     events.drainContactForceEvents((event) => {
       const force = event.totalForceMagnitude();
       const handle1 = event.collider1();
       const handle2 = event.collider2();
       contactEvents.push({ colliderA: handle1, colliderB: handle2, force });
-      const firstIsRagdoll = ragdoll.colliderHandles.has(handle1);
-      const secondIsRagdoll = ragdoll.colliderHandles.has(handle2);
-      const firstIsProp = environment.propColliderHandles.has(handle1);
-      const secondIsProp = environment.propColliderHandles.has(handle2);
-
-      if ((firstIsProp || secondIsProp) && !(firstIsRagdoll && secondIsRagdoll)) {
-        strongestPropForce = Math.max(strongestPropForce, force);
-      }
+      const totalForce = event.totalForce();
+      const maxForceDirection = event.maxForceDirection();
+      contactForceEvents.push({
+        colliderA: handle1,
+        colliderB: handle2,
+        totalForce: [totalForce.x, totalForce.y, totalForce.z],
+        totalForceMagnitude: force,
+        maxForce: event.maxForceMagnitude(),
+        maxForceDirection: [maxForceDirection.x, maxForceDirection.y, maxForceDirection.z],
+      });
     });
     events.drainCollisionEvents((handle1, handle2, started) => {
       collisionEvents.push({ colliderA: handle1, colliderB: handle2, started });
     });
-
-    const strongestNewRagdollImpact = contactImpactGate.consume(
-      contactEvents,
-      collisionEvents,
-      ragdoll.colliderHandles,
-      8,
-    );
-    if (strongestNewRagdollImpact > 8) {
-      const intensity = THREE.MathUtils.clamp(strongestNewRagdollImpact / 180, 0, 1);
-      sound.thud(intensity);
-      if (strongestNewRagdollImpact > 55) sound.pain(intensity);
-    }
-    if (strongestPropForce > 8) {
-      sound.impact(THREE.MathUtils.clamp(strongestPropForce / 140, 0, 1));
+    rapierCollisionAdapter.collectEvents(collisionEvents, contactForceEvents);
+    const episodeEvents = collisionEpisodeTracker.consume(rapierCollisionAdapter.latestEvents);
+    const context = sound.getContext();
+    if (context) {
+      if (!audioVoiceManager) {
+        audioVoiceManager = new AudioVoiceManager(context, {
+          maxVoices: 16,
+          destination: sound.getMaster() ?? context.destination,
+        });
+      }
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      audioVoiceManager.updateListener(
+        [camera.position.x, camera.position.y, camera.position.z],
+        [forward.x, forward.y, forward.z],
+        [0, 1, 0],
+      );
+      for (const request of audioEventProcessor.process(episodeEvents)) {
+        audioVoiceManager.play(request);
+      }
     }
 
     environment.sync();
 
     if (mode === 'active') {
       player.syncVisual(FIXED_STEP);
-
-      if (!wasGrounded && player.isGrounded() && verticalBeforeStep < -3.5) {
-        sound.thud(THREE.MathUtils.clamp(Math.abs(verticalBeforeStep) / 12, 0, 1));
-      }
 
       if (player.isGrounded()) {
         player.getGroundPosition(lastSafePosition);
