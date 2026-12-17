@@ -35,7 +35,7 @@ Ragdoll v0.1.0 is the first public build of a browser-based 3D physics sandbox b
 | M | Mute / unmute sound |
 | Esc | Release the mouse (handled by the browser) |
 
-Collapsing the top-left panel keeps the scene interactive; the panel can be reopened from its header. The on-screen buttons mirror the main actions: **Ragdoll (R)** / **Recover (R)**, **Push (H)**, **Reset scene** and **Sound: on (M)** / **Sound: off (M)**.
+Collapsing the top-left panel keeps the scene interactive; the panel can be reopened from its header. The on-screen buttons mirror the main actions: **Ragdoll (R)** / **Recover (R)**, **Push (H)** and **Reset scene**.
 
 ## Gameplay notes
 
@@ -72,15 +72,16 @@ Audio is entirely procedural and requires no asset pipeline:
 4. `AudioVoiceManager` synthesizes each request with filtered noise and oscillator layers, applies 3D HRTF panning and limits playback to 16 concurrent voices, stealing lower-priority voices when necessary.
 5. Active-mode player landings are emitted directly by `main.ts` when the character transitions from airborne to grounded with sufficient downward speed, using light, medium and heavy landing variants.
 
-The shared WebAudio graph (`src/sound.ts`) routes the master gain (`0.75`) through a dynamics-compressor limiter. Audio context is unlocked on the first pointer or key interaction; **M** toggles mute.
+The shared WebAudio graph (`src/sound.ts`) routes the master gain through a dynamics-compressor limiter. Audio context is unlocked on the first pointer or key interaction; **M** toggles mute.
 
 ## Interface
 
 The HUD consists of a single collapsible **Ragdoll Sandbox** panel in the top-left corner:
 
 - a mode badge showing **Active Mode** or **Ragdoll Mode** (and recovery-blocked feedback when applicable);
-- action buttons for mode toggle, push, reset and mute;
+- action buttons for mode toggle, push and reset;
 - a short control hint.
+- a top-right Settings gear for Master Volume and mute/unmute controls.
 
 ## Requirements
 
