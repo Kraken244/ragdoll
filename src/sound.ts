@@ -1,6 +1,8 @@
 export interface SoundHandle {
   unlock: () => void;
   setMuted: (muted: boolean) => void;
+  getContext: () => AudioContext | null;
+  getMaster: () => GainNode | null;
   thud: (intensity: number) => void;
   impact: (intensity: number) => void;
   pain: (intensity: number) => void;
@@ -30,8 +32,14 @@ export function createSound(): SoundHandle {
       if (!AudioContextConstructor) return null;
       context = new AudioContextConstructor();
       master = context.createGain();
-      master.gain.value = muted ? 0 : 0.42;
-      master.connect(context.destination);
+      master.gain.value = muted ? 0 : 0.85;
+      const outputLimiter = context.createDynamicsCompressor();
+      outputLimiter.threshold.value = -2;
+      outputLimiter.knee.value = 0;
+      outputLimiter.ratio.value = 20;
+      outputLimiter.attack.value = 0.003;
+      outputLimiter.release.value = 0.12;
+      master.connect(outputLimiter).connect(context.destination);
 
       const length = Math.floor(context.sampleRate * 0.35);
       noiseBuffer = context.createBuffer(1, length, context.sampleRate);
@@ -116,8 +124,14 @@ export function createSound(): SoundHandle {
     setMuted(nextMuted: boolean) {
       muted = nextMuted;
       if (master && context) {
-        master.gain.setTargetAtTime(muted ? 0 : 0.42, context.currentTime, 0.02);
+        master.gain.setTargetAtTime(muted ? 0 : 0.85, context.currentTime, 0.02);
       }
+    },
+    getContext() {
+      return context;
+    },
+    getMaster() {
+      return master;
     },
     thud(intensityValue: number) {
       const intensity = clamp01(intensityValue);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { getSegmentDef, type SegmentId } from './segments';
 import type { SegmentPose } from './ragdoll';
+import { addMannequinDetails, getMannequinColor } from './mannequin-visuals';
 
 export interface PlayerMoveInput {
   forward: number;
@@ -15,7 +16,7 @@ export interface PlayerHandle {
   collider: RAPIER.Collider;
   group: THREE.Group;
   update: (deltaTime: number, move: PlayerMoveInput, cameraYaw: number) => void;
-  syncVisual: () => void;
+  syncVisual: (deltaTime: number) => void;
   setEnabled: (enabled: boolean) => void;
   placeAt: (groundPosition: THREE.Vector3, yaw: number) => void;
   getGroundPosition: (out: THREE.Vector3) => THREE.Vector3;
@@ -43,10 +44,10 @@ function dampAngle(current: number, target: number, lambda: number, dt: number):
   return current + delta * (1 - Math.exp(-lambda * dt));
 }
 
-function segmentMesh(id: SegmentId, jointColor = '#334155'): THREE.Mesh {
+function segmentMesh(id: SegmentId): THREE.Mesh {
   const def = getSegmentDef(id);
   const material = new THREE.MeshStandardMaterial({
-    color: jointColor === '#334155' && def.shape === 'ball' ? def.color : def.color,
+    color: getMannequinColor(id),
     roughness: 0.65,
     metalness: 0.03,
   });
@@ -57,15 +58,6 @@ function segmentMesh(id: SegmentId, jointColor = '#334155'): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  return mesh;
-}
-
-function jointSphere(radius: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 16, 12),
-    new THREE.MeshStandardMaterial({ color: '#263241', roughness: 0.55 }),
-  );
-  mesh.castShadow = true;
   return mesh;
 }
 
@@ -86,7 +78,11 @@ export function createPlayer(
       .setFriction(0.15)
       .setRestitution(0)
       .setDensity(1)
-      .setContactForceEventThreshold(1.5),
+      .setContactForceEventThreshold(1.5)
+      .setActiveEvents(
+        RAPIER.ActiveEvents.COLLISION_EVENTS |
+        RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+      ),
     capsuleBody,
   );
 
@@ -105,6 +101,11 @@ export function createPlayer(
   scene.add(group);
 
   const meshes = new Map<SegmentId, THREE.Mesh>();
+  const previousSegmentPoses = new Map<SegmentId, SegmentPose>();
+  const segmentVelocities = new Map<
+    SegmentId,
+    { linear: THREE.Vector3; angular: THREE.Vector3 }
+  >();
 
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 0.87, 0);
@@ -115,13 +116,22 @@ export function createPlayer(
   torsoPivot.add(torsoMesh);
   meshes.set('torso', torsoMesh);
 
-  const neckPivot = new THREE.Group();
-  neckPivot.position.set(0, 0.62, 0);
-  torsoPivot.add(neckPivot);
-  neckPivot.add(jointSphere(0.075));
+  const neckYawPivot = new THREE.Group();
+  neckYawPivot.position.set(0, 0.62, 0);
+  torsoPivot.add(neckYawPivot);
+
+  const neckMesh = segmentMesh('neck');
+  neckMesh.position.set(0, 0.04, 0);
+  neckYawPivot.add(neckMesh);
+  meshes.set('neck', neckMesh);
+
+  const neckPitchPivot = new THREE.Group();
+  neckPitchPivot.position.set(0, 0.04, 0);
+  neckYawPivot.add(neckPitchPivot);
+
   const headMesh = segmentMesh('head');
-  headMesh.position.set(0, 0.15, 0);
-  neckPivot.add(headMesh);
+  headMesh.position.set(0, 0.11, 0);
+  neckPitchPivot.add(headMesh);
   meshes.set('head', headMesh);
 
   function buildArm(side: 'L' | 'R'): { shoulder: THREE.Group; elbow: THREE.Group } {
@@ -132,7 +142,6 @@ export function createPlayer(
     const shoulder = new THREE.Group();
     shoulder.position.set(sign * 0.32, 0.51, 0);
     torsoPivot.add(shoulder);
-    shoulder.add(jointSphere(0.085));
 
     const upperMesh = segmentMesh(upperId);
     upperMesh.position.set(0, -0.17, 0);
@@ -142,7 +151,6 @@ export function createPlayer(
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.34, 0);
     shoulder.add(elbow);
-    elbow.add(jointSphere(0.065));
 
     const foreMesh = segmentMesh(foreId);
     foreMesh.position.set(0, -0.15, 0);
@@ -160,7 +168,6 @@ export function createPlayer(
     const hip = new THREE.Group();
     hip.position.set(sign * 0.12, 0.03, 0);
     torsoPivot.add(hip);
-    hip.add(jointSphere(0.095));
 
     const thighMesh = segmentMesh(thighId);
     thighMesh.position.set(0, -0.21, 0);
@@ -170,7 +177,6 @@ export function createPlayer(
     const knee = new THREE.Group();
     knee.position.set(0, -0.42, 0);
     hip.add(knee);
-    knee.add(jointSphere(0.08));
 
     const shinMesh = segmentMesh(shinId);
     shinMesh.position.set(0, -0.2, 0);
@@ -185,7 +191,9 @@ export function createPlayer(
   const legL = buildLeg('L');
   const legR = buildLeg('R');
 
-  const pivots = [torsoPivot, neckPivot, armL.shoulder, armL.elbow, armR.shoulder, armR.elbow, legL.hip, legL.knee, legR.hip, legR.knee];
+  addMannequinDetails(meshes);
+
+  const pivots = [torsoPivot, neckYawPivot, neckPitchPivot, armL.shoulder, armL.elbow, armR.shoulder, armR.elbow, legL.hip, legL.knee, legR.hip, legR.knee];
 
   let enabled = true;
   let yaw = 0;
@@ -207,6 +215,54 @@ export function createPlayer(
     group.position.set(translation.x, translation.y - CAPSULE_CENTER_HEIGHT, translation.z);
     group.rotation.set(0, yaw, 0);
     group.updateMatrixWorld(true);
+  }
+
+  function updateSegmentVelocities(deltaTime: number): void {
+    group.updateMatrixWorld(true);
+    for (const [id, mesh] of meshes) {
+      const current = {
+        position: new THREE.Vector3(),
+        quaternion: new THREE.Quaternion(),
+      };
+      mesh.getWorldPosition(current.position);
+      mesh.getWorldQuaternion(current.quaternion);
+
+      const previous = previousSegmentPoses.get(id);
+      const velocity = segmentVelocities.get(id) ?? {
+        linear: new THREE.Vector3(),
+        angular: new THREE.Vector3(),
+      };
+      if (previous && deltaTime > 0) {
+        velocity.linear.copy(current.position).sub(previous.position).multiplyScalar(1 / deltaTime);
+        const rotationDelta = current.quaternion.clone().multiply(previous.quaternion.clone().invert()).normalize();
+        if (rotationDelta.w < 0) {
+          rotationDelta.set(-rotationDelta.x, -rotationDelta.y, -rotationDelta.z, -rotationDelta.w);
+        }
+        const sinHalfAngle = Math.hypot(rotationDelta.x, rotationDelta.y, rotationDelta.z);
+        if (sinHalfAngle > 1e-6) {
+          velocity.angular
+            .set(rotationDelta.x, rotationDelta.y, rotationDelta.z)
+            .multiplyScalar((2 * Math.atan2(sinHalfAngle, rotationDelta.w)) / (sinHalfAngle * deltaTime));
+        } else {
+          velocity.angular.set(0, 0, 0);
+        }
+      } else {
+        velocity.linear.set(0, 0, 0);
+        velocity.angular.set(0, 0, 0);
+      }
+
+      previousSegmentPoses.set(id, {
+        position: current.position.clone(),
+        quaternion: current.quaternion.clone(),
+        linearVelocity: new THREE.Vector3(),
+        angularVelocity: new THREE.Vector3(),
+      });
+      segmentVelocities.set(id, velocity);
+    }
+  }
+
+  function resetSegmentVelocities(): void {
+    updateSegmentVelocities(0);
   }
 
   function applyProceduralPose(deltaTime: number): void {
@@ -259,7 +315,8 @@ export function createPlayer(
     armL.elbow.rotation.x = THREE.MathUtils.damp(armL.elbow.rotation.x, elbowL, lambda, deltaTime);
     armR.elbow.rotation.x = THREE.MathUtils.damp(armR.elbow.rotation.x, elbowR, lambda, deltaTime);
     torsoPivot.rotation.x = THREE.MathUtils.damp(torsoPivot.rotation.x, torsoLean, lambda, deltaTime);
-    neckPivot.rotation.x = THREE.MathUtils.damp(neckPivot.rotation.x, -torsoLean * 0.7, lambda, deltaTime);
+    neckYawPivot.rotation.y = THREE.MathUtils.damp(neckYawPivot.rotation.y, 0, lambda, deltaTime);
+    neckPitchPivot.rotation.x = THREE.MathUtils.damp(neckPitchPivot.rotation.x, -torsoLean * 0.7, lambda, deltaTime);
 
     const bob = grounded ? Math.abs(Math.sin(walkPhase)) * 0.025 * speedAmount : 0;
     torsoPivot.position.y = THREE.MathUtils.damp(torsoPivot.position.y, 0.87 + bob, 12, deltaTime);
@@ -336,9 +393,10 @@ export function createPlayer(
 
       applyProceduralPose(deltaTime);
     },
-    syncVisual() {
+    syncVisual(deltaTime: number) {
       if (!enabled) return;
       syncVisualInternal();
+      updateSegmentVelocities(deltaTime);
     },
     setEnabled(nextEnabled: boolean) {
       enabled = nextEnabled;
@@ -367,6 +425,7 @@ export function createPlayer(
       capsuleBody.setTranslation(centre, true);
       capsuleBody.setNextKinematicTranslation(centre);
       syncVisualInternal();
+      resetSegmentVelocities();
     },
     getGroundPosition(out: THREE.Vector3) {
       const translation = capsuleBody.translation();
@@ -399,7 +458,13 @@ export function createPlayer(
         const quaternion = new THREE.Quaternion();
         mesh.getWorldPosition(position);
         mesh.getWorldQuaternion(quaternion);
-        poses.set(id, { position, quaternion });
+        const velocity = segmentVelocities.get(id);
+        poses.set(id, {
+          position,
+          quaternion,
+          linearVelocity: velocity?.linear.clone() ?? new THREE.Vector3(),
+          angularVelocity: velocity?.angular.clone() ?? new THREE.Vector3(),
+        });
       }
       return poses;
     },

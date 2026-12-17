@@ -26,11 +26,22 @@ body {
   pointer-events: none;
 }
 
-.panel {
+#panelStack {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  width: min(320px, calc(100vw - 32px));
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  pointer-events: none;
+}
+
+.panel {
+  flex: 0 0 auto;
+  width: 100%;
   padding: 16px;
   border: 1px solid rgba(23, 32, 42, 0.14);
   border-radius: 14px;
@@ -40,10 +51,30 @@ body {
   pointer-events: auto;
 }
 
-.panel h1 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  line-height: 1.15;
+.panel-summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.3;
+  list-style: none;
+}
+
+.panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-summary::after {
+  float: right;
+  content: '+';
+  color: #435364;
+}
+
+.panel[open] > .panel-summary::after {
+  content: '−';
+}
+
+.panel-content {
+  padding-top: 10px;
 }
 
 #mode {
@@ -65,6 +96,52 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.experiment {
+  margin-top: 12px;
+  padding: 9px 10px;
+  border: 1px solid rgba(23, 32, 42, 0.12);
+  border-radius: 9px;
+  background: rgba(238, 243, 246, 0.72);
+  font-size: 12px;
+}
+
+.experiment summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.experiment-toggle,
+.experiment-control {
+  display: block;
+  margin-top: 10px;
+}
+
+.experiment-toggle input {
+  vertical-align: middle;
+}
+
+.experiment-control span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.experiment-control output {
+  font-variant-numeric: tabular-nums;
+}
+
+.experiment-control input {
+  display: block;
+  width: 100%;
+  margin: 5px 0 0;
+}
+
+.experiment-note {
+  margin: 8px 0 0;
+  color: #435364;
+  line-height: 1.4;
 }
 
 button {
@@ -89,4 +166,18 @@ button:hover {
   font-size: 12px;
   line-height: 1.55;
   color: #435364;
+}
+
+@media (max-width: 600px) {
+  #panelStack {
+    top: 8px;
+    left: 8px;
+    width: min(310px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    gap: 6px;
+  }
+
+  .panel {
+    padding: 12px;
+  }
 }
