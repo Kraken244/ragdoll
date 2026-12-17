@@ -14,17 +14,12 @@ export type CollisionEpisodeKind =
 
 export interface CollisionEpisodeEvent {
   eventId: string;
-  sourceEventId: string;
   episodeId: string;
   kind: CollisionEpisodeKind;
-  colliderPair: readonly [string, string];
   entityPair: readonly [string, string];
   bodyParts: readonly [string | null, string | null];
   surfaceTypes: readonly [PhysicsSurfaceType, PhysicsSurfaceType];
   impactPosition: Vector3Tuple | null;
-  simulationTick: number;
-  simulationTimeSeconds: number;
-  timestamp: number;
   impactImpulse: number | null;
   relativeNormalVelocity: number | null;
 }
@@ -93,15 +88,9 @@ function contactSummary(event: PhysicsCollisionEvent): {
 export class CollisionEpisodeTracker {
   private readonly activePairs = new Map<string, PairState>();
   private nextEpisodeId = 0;
-  private currentEvents: readonly CollisionEpisodeEvent[] = [];
-
-  get latestEvents(): readonly CollisionEpisodeEvent[] {
-    return this.currentEvents;
-  }
 
   clear(): void {
     this.activePairs.clear();
-    this.currentEvents = [];
   }
 
   consume(events: readonly PhysicsCollisionEvent[]): readonly CollisionEpisodeEvent[] {
@@ -205,8 +194,7 @@ export class CollisionEpisodeTracker {
       }
     }
 
-    this.currentEvents = derivedEvents;
-    return this.currentEvents;
+    return derivedEvents;
   }
 
   private startEpisode(key: string): PairState {
@@ -231,17 +219,12 @@ export class CollisionEpisodeTracker {
     const [participantA, participantB] = source.participants;
     return {
       eventId: `${source.eventId}:${kind}`,
-      sourceEventId: source.eventId,
       episodeId: state.episodeId,
       kind,
-      colliderPair: [participantA.colliderId, participantB.colliderId],
       entityPair: [participantA.entityId, participantB.entityId],
       bodyParts: [participantA.bodyPart, participantB.bodyPart],
       surfaceTypes: [participantA.surfaceType, participantB.surfaceType],
       impactPosition,
-      simulationTick: source.simulationTick,
-      simulationTimeSeconds: source.simulationTimeSeconds,
-      timestamp: source.timestamp,
       impactImpulse,
       relativeNormalVelocity,
     };

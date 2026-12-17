@@ -16,7 +16,6 @@ export interface CameraHandle {
     filterPredicate?: (collider: RAPIER.Collider) => boolean,
   ) => void;
   getForward: (out: THREE.Vector3) => THREE.Vector3;
-  getRight: (out: THREE.Vector3) => THREE.Vector3;
 }
 
 function shortestAngleDelta(from: number, to: number): number {
@@ -121,9 +120,6 @@ export function createCameraRig(camera: THREE.PerspectiveCamera): CameraHandle {
     },
     getForward(out: THREE.Vector3) {
       return out.set(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-    },
-    getRight(out: THREE.Vector3) {
-      return out.set(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
     },
   };
 

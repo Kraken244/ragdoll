@@ -98,52 +98,6 @@ body {
   gap: 8px;
 }
 
-.experiment {
-  margin-top: 12px;
-  padding: 9px 10px;
-  border: 1px solid rgba(23, 32, 42, 0.12);
-  border-radius: 9px;
-  background: rgba(238, 243, 246, 0.72);
-  font-size: 12px;
-}
-
-.experiment summary {
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.experiment-toggle,
-.experiment-control {
-  display: block;
-  margin-top: 10px;
-}
-
-.experiment-toggle input {
-  vertical-align: middle;
-}
-
-.experiment-control span {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.experiment-control output {
-  font-variant-numeric: tabular-nums;
-}
-
-.experiment-control input {
-  display: block;
-  width: 100%;
-  margin: 5px 0 0;
-}
-
-.experiment-note {
-  margin: 8px 0 0;
-  color: #435364;
-  line-height: 1.4;
-}
-
 button {
   min-height: 36px;
   padding: 8px 10px;

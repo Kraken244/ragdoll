@@ -3,8 +3,6 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type {
   PhysicsColliderIdentity,
   PhysicsCollisionEvent,
-  PhysicsCollisionParticipant,
-  PhysicsContactForce,
   PhysicsContactPoint,
   Vector3Tuple,
 } from './physics-events';
@@ -18,10 +16,6 @@ export interface RapierCollisionEventInput {
 export interface RapierContactForceEventInput {
   colliderA: number;
   colliderB: number;
-  totalForce: Vector3Tuple;
-  totalForceMagnitude: number;
-  maxForce: number;
-  maxForceDirection: Vector3Tuple;
 }
 
 interface ColliderRegistration {
@@ -31,7 +25,6 @@ interface ColliderRegistration {
 }
 
 interface BodySnapshot {
-  mass: number | null;
   linearVelocity: THREE.Vector3;
   angularVelocity: THREE.Vector3;
   worldCom: THREE.Vector3;
@@ -43,15 +36,6 @@ function tuple(value: { x: number; y: number; z: number }): Vector3Tuple {
 
 function vector(value: Vector3Tuple): THREE.Vector3 {
   return new THREE.Vector3(value[0], value[1], value[2]);
-}
-
-function forceData(event: RapierContactForceEventInput): PhysicsContactForce {
-  return {
-    totalForce: event.totalForce,
-    totalForceMagnitude: event.totalForceMagnitude,
-    maxForce: event.maxForce,
-    maxForceDirection: event.maxForceDirection,
-  };
 }
 
 export class RapierCollisionAdapter {
@@ -94,12 +78,11 @@ export class RapierCollisionAdapter {
     this.tick += 1;
     this.snapshots.clear();
     for (const [handle, registration] of this.registrations) {
-      const { body, identity } = registration;
+      const { body } = registration;
       const linearVelocity = body.linvel();
       const angularVelocity = body.angvel();
       const worldCom = body.worldCom();
       this.snapshots.set(handle, {
-        mass: identity.motionType === 'dynamic' ? body.mass() : null,
         linearVelocity: new THREE.Vector3(linearVelocity.x, linearVelocity.y, linearVelocity.z),
         angularVelocity: new THREE.Vector3(angularVelocity.x, angularVelocity.y, angularVelocity.z),
         worldCom: new THREE.Vector3(worldCom.x, worldCom.y, worldCom.z),
@@ -122,7 +105,6 @@ export class RapierCollisionAdapter {
         event.started ? 'collision-started' : 'collision-stopped',
         pair,
         this.contactPoints(pair[0], pair[1]),
-        null,
       ));
     }
     for (const event of forceEvents) {
@@ -132,7 +114,6 @@ export class RapierCollisionAdapter {
         'contact-force',
         pair,
         this.contactPoints(pair[0], pair[1]),
-        forceData(event),
       ));
     }
 
@@ -157,7 +138,6 @@ export class RapierCollisionAdapter {
     kind: PhysicsCollisionEvent['kind'],
     pair: readonly [number, number],
     contacts: readonly PhysicsContactPoint[],
-    contactForce: PhysicsContactForce | null,
   ): PhysicsCollisionEvent {
     const participantA = this.participant(pair[0]);
     const participantB = this.participant(pair[1]);
@@ -170,20 +150,13 @@ export class RapierCollisionAdapter {
       kind,
       participants: [participantA, participantB],
       contacts,
-      contactForce,
     };
   }
 
-  private participant(handle: number): PhysicsCollisionParticipant {
+  private participant(handle: number): PhysicsColliderIdentity {
     const registration = this.registrations.get(handle);
-    const snapshot = this.snapshots.get(handle);
-    if (!registration || !snapshot) throw new Error(`Missing registered collider ${handle}`);
-    return {
-      ...registration.identity,
-      mass: snapshot.mass,
-      linearVelocity: tuple(snapshot.linearVelocity),
-      angularVelocity: tuple(snapshot.angularVelocity),
-    };
+    if (!registration) throw new Error(`Missing registered collider ${handle}`);
+    return registration.identity;
   }
 
   private contactPoints(handleA: number, handleB: number): PhysicsContactPoint[] {
@@ -221,13 +194,10 @@ export class RapierCollisionAdapter {
         const velocityA = this.velocityAtPoint(snapshotA, position);
         const velocityB = this.velocityAtPoint(snapshotB, position);
         const relativeVelocity = velocityB.sub(velocityA);
-        const normal = worldNormal.clone();
         contacts.push({
           position: tuple(position),
-          normal: tuple(normal),
           impactImpulse: manifold.contactImpulse(index),
-          relativeVelocity: tuple(relativeVelocity),
-          relativeNormalVelocity: relativeVelocity.dot(normal),
+          relativeNormalVelocity: relativeVelocity.dot(worldNormal),
         });
       }
     });

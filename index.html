@@ -20,26 +20,6 @@
               <button id="resetBtn" type="button">Reset scene</button>
               <button id="muteBtn" type="button">Sound: on (M)</button>
             </div>
-            <details class="experiment">
-              <summary>Left knee motor experiment</summary>
-              <label class="experiment-toggle">
-                <input id="kneeMotorEnabled" type="checkbox" />
-                Enable motor (off by default)
-              </label>
-              <label class="experiment-control">
-                <span>Target angle <output id="kneeMotorTargetValue">-60°</output></span>
-                <input id="kneeMotorTarget" type="range" min="-126" max="3" step="1" value="-60" />
-              </label>
-              <label class="experiment-control">
-                <span>Stiffness <output id="kneeMotorStiffnessValue">4.0</output></span>
-                <input id="kneeMotorStiffness" type="range" min="0" max="40" step="0.5" value="4" />
-              </label>
-              <label class="experiment-control">
-                <span>Motor damping <output id="kneeMotorDampingValue">2.0</output></span>
-                <input id="kneeMotorDamping" type="range" min="0" max="8" step="0.25" value="2" />
-              </label>
-              <p class="experiment-note">Adjustable while ragdoll is active. The motor is disabled by default.</p>
-            </details>
             <p class="hint">
               Click the scene to capture the mouse.<br />
               WASD move · Shift run · Space jump<br />

@@ -14,17 +14,14 @@ export interface PlayerMoveInput {
 export interface PlayerHandle {
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
-  group: THREE.Group;
   update: (deltaTime: number, move: PlayerMoveInput, cameraYaw: number) => void;
   syncVisual: (deltaTime: number) => void;
   setEnabled: (enabled: boolean) => void;
   placeAt: (groundPosition: THREE.Vector3, yaw: number) => void;
   getGroundPosition: (out: THREE.Vector3) => THREE.Vector3;
   getCapsulePosition: (out: THREE.Vector3) => THREE.Vector3;
-  getVelocity: () => THREE.Vector3;
   getVerticalVelocity: () => number;
   getYaw: () => number;
-  getYawRate: () => number;
   isGrounded: () => boolean;
   collectSegmentPoses: () => Map<SegmentId, SegmentPose>;
 }
@@ -197,7 +194,6 @@ export function createPlayer(
 
   let enabled = true;
   let yaw = 0;
-  let yawRate = 0;
   let grounded = false;
   let verticalVelocity = -1;
   let horizontalVelocity = new THREE.Vector3();
@@ -325,7 +321,6 @@ export function createPlayer(
   const handle: PlayerHandle = {
     body: capsuleBody,
     collider: capsuleCollider,
-    group,
     update(deltaTime: number, move: PlayerMoveInput, cameraYaw: number) {
       if (!enabled) return;
 
@@ -381,14 +376,7 @@ export function createPlayer(
 
       if (hasWish) {
         const targetYaw = Math.atan2(-wishDirection.x, -wishDirection.z);
-        const previousYaw = yaw;
         yaw = dampAngle(yaw, targetYaw, 13, deltaTime);
-        let appliedDelta = (yaw - previousYaw) % (Math.PI * 2);
-        if (appliedDelta > Math.PI) appliedDelta -= Math.PI * 2;
-        if (appliedDelta < -Math.PI) appliedDelta += Math.PI * 2;
-        yawRate = THREE.MathUtils.lerp(yawRate, appliedDelta / deltaTime, 0.7);
-      } else {
-        yawRate = THREE.MathUtils.lerp(yawRate, 0, 0.7);
       }
 
       applyProceduralPose(deltaTime);
@@ -406,12 +394,10 @@ export function createPlayer(
       if (!nextEnabled) {
         horizontalVelocity.set(0, 0, 0);
         actualVelocity.set(0, 0, 0);
-        yawRate = 0;
       }
     },
     placeAt(groundPosition: THREE.Vector3, nextYaw: number) {
       yaw = nextYaw;
-      yawRate = 0;
       verticalVelocity = -1;
       grounded = false;
       horizontalVelocity.set(0, 0, 0);
@@ -435,17 +421,11 @@ export function createPlayer(
       const translation = capsuleBody.translation();
       return out.set(translation.x, translation.y, translation.z);
     },
-    getVelocity() {
-      return actualVelocity.clone();
-    },
     getVerticalVelocity() {
       return verticalVelocity;
     },
     getYaw() {
       return yaw;
-    },
-    getYawRate() {
-      return yawRate;
     },
     isGrounded() {
       return grounded;

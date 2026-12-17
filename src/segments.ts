@@ -22,7 +22,6 @@ export interface SegmentDef {
   radius: number;
   /** Centre of the segment in the canonical standing pose, relative to the ground point under the character. */
   canonicalCenter: Vec3Tuple;
-  color: string;
   density: number;
 }
 
@@ -49,7 +48,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.42, 0.62, 0.24],
     radius: 0,
     canonicalCenter: [0, 1.18, 0],
-    color: '#2a9d8f',
     density: 504,
   },
   {
@@ -58,7 +56,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.3, 0.3, 0.3],
     radius: 0.15,
     canonicalCenter: [0, 1.64, 0],
-    color: '#f2cc8f',
     density: 318,
   },
   {
@@ -67,7 +64,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.1, 0.1, 0.09],
     radius: 0,
     canonicalCenter: [0, 1.53, 0],
-    color: '#d9a066',
     density: 409,
   },
   {
@@ -76,7 +72,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.12, 0.34, 0.12],
     radius: 0,
     canonicalCenter: [-0.32, 1.2, 0],
-    color: '#277da1',
     density: 409,
   },
   {
@@ -85,7 +80,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.1, 0.3, 0.1],
     radius: 0,
     canonicalCenter: [-0.32, 0.86, 0],
-    color: '#e8b07d',
     density: 467,
   },
   {
@@ -94,7 +88,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.12, 0.34, 0.12],
     radius: 0,
     canonicalCenter: [0.32, 1.2, 0],
-    color: '#277da1',
     density: 409,
   },
   {
@@ -103,7 +96,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.1, 0.3, 0.1],
     radius: 0,
     canonicalCenter: [0.32, 0.86, 0],
-    color: '#e8b07d',
     density: 467,
   },
   {
@@ -112,7 +104,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.16, 0.42, 0.16],
     radius: 0,
     canonicalCenter: [-0.12, 0.68, 0],
-    color: '#4361ee',
     density: 977,
   },
   {
@@ -121,7 +112,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.13, 0.4, 0.13],
     radius: 0,
     canonicalCenter: [-0.12, 0.26, 0],
-    color: '#3a4a6b',
     density: 518,
   },
   {
@@ -130,7 +120,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.16, 0.42, 0.16],
     radius: 0,
     canonicalCenter: [0.12, 0.68, 0],
-    color: '#4361ee',
     density: 977,
   },
   {
@@ -139,7 +128,6 @@ export const SEGMENTS: SegmentDef[] = [
     size: [0.13, 0.4, 0.13],
     radius: 0,
     canonicalCenter: [0.12, 0.26, 0],
-    color: '#3a4a6b',
     density: 518,
   },
 ];

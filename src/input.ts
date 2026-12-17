@@ -2,8 +2,6 @@ export interface InputHandle {
   isDown: (code: string) => boolean;
   consumeLook: () => { x: number; y: number };
   consumeZoom: () => number;
-  isPointerLocked: () => boolean;
-  setPointerLockEnabled: (enabled: boolean) => void;
 }
 
 export function createInput(canvas: HTMLCanvasElement): InputHandle {
@@ -12,7 +10,6 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
   let lookY = 0;
   let zoomDelta = 0;
   let pointerLocked = false;
-  let pointerLockEnabled = true;
 
   window.addEventListener('keydown', (event) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
@@ -30,7 +27,7 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
   });
 
   canvas.addEventListener('click', () => {
-    if (pointerLockEnabled && !pointerLocked) {
+    if (!pointerLocked) {
       const result = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
       result?.catch(() => {
         // Pointer lock can be unavailable (e.g. in an inert iframe); keyboard controls still work.
@@ -71,12 +68,6 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
       const result = zoomDelta;
       zoomDelta = 0;
       return result;
-    },
-    isPointerLocked() {
-      return pointerLocked;
-    },
-    setPointerLockEnabled(enabled: boolean) {
-      pointerLockEnabled = enabled;
     },
   };
 }

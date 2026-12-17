@@ -54,10 +54,6 @@ export class AudioVoiceManager {
     }
   }
 
-  get activeVoiceCount(): number {
-    return this.voices.size;
-  }
-
   updateListener(position: Vector3Tuple, forward: Vector3Tuple, up: Vector3Tuple): void {
     const listener = this.context.listener;
     const now = this.context.currentTime;

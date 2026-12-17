@@ -6,10 +6,9 @@ import { createPlayer, type PlayerHandle } from './player';
 import { createCameraRig } from './camera';
 import { createInput } from './input';
 import { createSound } from './sound';
-import { createPhysicsDiagnostics } from './physics-diagnostics';
 import { RapierCollisionAdapter } from './rapier-collision-adapter';
 import { CollisionEpisodeTracker } from './collision-episode-tracker';
-import { AudioEventProcessor } from './audio-event-processor';
+import { AudioEventProcessor, type AudioLandingWeight } from './audio-event-processor';
 import { AudioVoiceManager } from './audio-voice-manager';
 import './style.css';
 
@@ -72,6 +71,7 @@ let mode: Mode = 'active';
 let modeCooldown = 0;
 let lastSafePosition = SPAWN.clone();
 let lastSafeYaw = 0;
+let landingEventSequence = 0;
 const rapierCollisionAdapter = new RapierCollisionAdapter(world, FIXED_STEP);
 const collisionEpisodeTracker = new CollisionEpisodeTracker();
 const audioEventProcessor = new AudioEventProcessor();
@@ -82,7 +82,6 @@ rapierCollisionAdapter.registerCollider(player.collider, player.body, {
   colliderId: `${playerEntityId}/controller-capsule`,
   bodyPart: null,
   surfaceType: 'Unknown',
-  motionType: 'kinematic',
 });
 for (const part of ragdoll.parts.values()) {
   rapierCollisionAdapter.registerCollider(part.collider, part.body, {
@@ -90,7 +89,6 @@ for (const part of ragdoll.parts.values()) {
     colliderId: `${playerEntityId}/ragdoll/${part.id}`,
     bodyPart: part.id,
     surfaceType: 'Unknown',
-    motionType: 'dynamic',
   });
 }
 for (const registration of environment.collisionRegistrations) {
@@ -104,40 +102,6 @@ for (const registration of environment.collisionRegistrations) {
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
 const muteButton = document.querySelector<HTMLButtonElement>('#muteBtn');
-const kneeMotorEnabled = document.querySelector<HTMLInputElement>('#kneeMotorEnabled');
-const kneeMotorTarget = document.querySelector<HTMLInputElement>('#kneeMotorTarget');
-const kneeMotorStiffness = document.querySelector<HTMLInputElement>('#kneeMotorStiffness');
-const kneeMotorDamping = document.querySelector<HTMLInputElement>('#kneeMotorDamping');
-const kneeMotorTargetValue = document.querySelector<HTMLOutputElement>('#kneeMotorTargetValue');
-const kneeMotorStiffnessValue = document.querySelector<HTMLOutputElement>('#kneeMotorStiffnessValue');
-const kneeMotorDampingValue = document.querySelector<HTMLOutputElement>('#kneeMotorDampingValue');
-
-function updateKneeMotorExperiment(): void {
-  if (
-    !kneeMotorEnabled ||
-    !kneeMotorTarget ||
-    !kneeMotorStiffness ||
-    !kneeMotorDamping ||
-    !kneeMotorTargetValue ||
-    !kneeMotorStiffnessValue ||
-    !kneeMotorDampingValue
-  ) {
-    return;
-  }
-
-  const targetDegrees = Number(kneeMotorTarget.value);
-  const stiffness = Number(kneeMotorStiffness.value);
-  const damping = Number(kneeMotorDamping.value);
-  kneeMotorTargetValue.value = `${targetDegrees}°`;
-  kneeMotorStiffnessValue.value = stiffness.toFixed(1);
-  kneeMotorDampingValue.value = damping.toFixed(1);
-  ragdoll.setLeftKneeMotorControl({
-    enabled: kneeMotorEnabled.checked,
-    targetAngle: THREE.MathUtils.degToRad(targetDegrees),
-    stiffness,
-    damping,
-  });
-}
 
 function setMuted(nextMuted: boolean): void {
   muted = nextMuted;
@@ -307,31 +271,6 @@ modeButton?.addEventListener('click', () => {
 document.querySelector<HTMLButtonElement>('#pushBtn')?.addEventListener('click', pushCharacter);
 document.querySelector<HTMLButtonElement>('#resetBtn')?.addEventListener('click', resetScene);
 muteButton?.addEventListener('click', () => setMuted(!muted));
-kneeMotorEnabled?.addEventListener('change', updateKneeMotorExperiment);
-kneeMotorTarget?.addEventListener('input', updateKneeMotorExperiment);
-kneeMotorStiffness?.addEventListener('input', updateKneeMotorExperiment);
-kneeMotorDamping?.addEventListener('input', updateKneeMotorExperiment);
-updateKneeMotorExperiment();
-
-const diagnostics = createPhysicsDiagnostics({
-  world,
-  scene,
-  camera,
-  canvas: renderer.domElement,
-  fixedStep: FIXED_STEP,
-  ragdoll,
-  player,
-  environment,
-  input,
-  getMode: () => mode,
-  resetScene,
-  enterRagdoll: triggerRagdoll,
-  recover: recoverFromRagdoll,
-  setMode(nextMode) {
-    mode = nextMode;
-    updateModeUI();
-  },
-});
 
 window.addEventListener('pointerdown', () => sound.unlock());
 window.addEventListener('keydown', (event) => {
@@ -376,39 +315,22 @@ renderer.setAnimationLoop(() => {
 
   accumulator += deltaTime;
   while (accumulator >= FIXED_STEP) {
-    diagnostics.beforeStep();
+    const wasGrounded = mode === 'active' ? player.isGrounded() : false;
+    const verticalBeforeStep = mode === 'active' ? player.getVerticalVelocity() : 0;
     modeCooldown = Math.max(0, modeCooldown - FIXED_STEP);
 
     if (mode === 'active') {
-      player.update(FIXED_STEP, diagnostics.moveInput(move), cameraRig.yaw);
+      player.update(FIXED_STEP, move, cameraRig.yaw);
     }
 
     rapierCollisionAdapter.capturePreStep();
     world.step(events);
-    const contactEvents: Array<{ colliderA: number; colliderB: number; force: number }> = [];
     const collisionEvents: Array<{ colliderA: number; colliderB: number; started: boolean }> = [];
-    const contactForceEvents: Array<{
-      colliderA: number;
-      colliderB: number;
-      totalForce: readonly [number, number, number];
-      totalForceMagnitude: number;
-      maxForce: number;
-      maxForceDirection: readonly [number, number, number];
-    }> = [];
+    const contactForceEvents: Array<{ colliderA: number; colliderB: number }> = [];
     events.drainContactForceEvents((event) => {
-      const force = event.totalForceMagnitude();
-      const handle1 = event.collider1();
-      const handle2 = event.collider2();
-      contactEvents.push({ colliderA: handle1, colliderB: handle2, force });
-      const totalForce = event.totalForce();
-      const maxForceDirection = event.maxForceDirection();
       contactForceEvents.push({
-        colliderA: handle1,
-        colliderB: handle2,
-        totalForce: [totalForce.x, totalForce.y, totalForce.z],
-        totalForceMagnitude: force,
-        maxForce: event.maxForceMagnitude(),
-        maxForceDirection: [maxForceDirection.x, maxForceDirection.y, maxForceDirection.z],
+        colliderA: event.collider1(),
+        colliderB: event.collider2(),
       });
     });
     events.drainCollisionEvents((handle1, handle2, started) => {
@@ -441,6 +363,25 @@ renderer.setAnimationLoop(() => {
     if (mode === 'active') {
       player.syncVisual(FIXED_STEP);
 
+      if (!wasGrounded && player.isGrounded() && verticalBeforeStep < -3.5 && audioVoiceManager) {
+        const intensity = THREE.MathUtils.clamp(Math.abs(verticalBeforeStep) / 12, 0, 1);
+        const landingWeight: AudioLandingWeight =
+          intensity >= 0.68 ? 'heavy' : intensity >= 0.34 ? 'medium' : 'light';
+        const position = player.getGroundPosition(new THREE.Vector3());
+        landingEventSequence += 1;
+        audioVoiceManager.play({
+          eventId: `player-landing:${landingEventSequence}`,
+          kind: 'landing',
+          bodyPart: null,
+          surfaceType: 'Unknown',
+          position: [position.x, position.y, position.z],
+          intensity,
+          pitch: landingWeight === 'heavy' ? 0.72 : landingWeight === 'medium' ? 0.82 : 0.92,
+          priority: 2 + intensity,
+          landingWeight,
+        });
+      }
+
       if (player.isGrounded()) {
         player.getGroundPosition(lastSafePosition);
         lastSafeYaw = player.getYaw();
@@ -455,7 +396,6 @@ renderer.setAnimationLoop(() => {
       ragdoll.sync();
     }
 
-    diagnostics.afterStep(contactEvents, collisionEvents);
     accumulator -= FIXED_STEP;
   }
 
@@ -473,5 +413,4 @@ renderer.setAnimationLoop(() => {
   sun.target.updateMatrixWorld();
 
   renderer.render(scene, camera);
-  diagnostics.updateRender();
 });
