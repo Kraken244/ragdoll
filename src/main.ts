@@ -101,12 +101,40 @@ for (const registration of environment.collisionRegistrations) {
 
 const modeLabel = document.querySelector<HTMLDivElement>('#mode');
 const modeButton = document.querySelector<HTMLButtonElement>('#modeBtn');
-const muteButton = document.querySelector<HTMLButtonElement>('#muteBtn');
+const settingsButton = document.querySelector<HTMLButtonElement>('#settingsBtn');
+const settingsCloseButton = document.querySelector<HTMLButtonElement>('#settingsCloseBtn');
+const settingsDialog = document.querySelector<HTMLDialogElement>('#settingsDialog');
+const volumeMuteButton = document.querySelector<HTMLButtonElement>('#volumeMuteBtn');
+const masterVolume = document.querySelector<HTMLInputElement>('#masterVolume');
+const masterVolumeValue = document.querySelector<HTMLOutputElement>('#masterVolumeValue');
 
 function setMuted(nextMuted: boolean): void {
   muted = nextMuted;
   sound.setMuted(muted);
-  if (muteButton) muteButton.textContent = muted ? 'Sound: off (M)' : 'Sound: on (M)';
+  if (volumeMuteButton) {
+    volumeMuteButton.setAttribute('aria-pressed', String(muted));
+    volumeMuteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+  }
+}
+
+function openSettings(): void {
+  if (!settingsDialog || settingsDialog.open) return;
+  if (document.pointerLockElement) void document.exitPointerLock();
+  input.setEnabled(false);
+  settingsDialog.showModal();
+  settingsCloseButton?.focus();
+}
+
+function closeSettings(): void {
+  if (settingsDialog?.open) settingsDialog.close();
+}
+
+function updateVolumeDisplay(): void {
+  const percent = Math.round(sound.getVolume() * 100);
+  if (masterVolume) {
+    masterVolume.value = String(percent);
+  }
+  if (masterVolumeValue) masterVolumeValue.value = `${percent}%`;
 }
 
 function updateModeUI(): void {
@@ -270,10 +298,22 @@ modeButton?.addEventListener('click', () => {
 });
 document.querySelector<HTMLButtonElement>('#pushBtn')?.addEventListener('click', pushCharacter);
 document.querySelector<HTMLButtonElement>('#resetBtn')?.addEventListener('click', resetScene);
-muteButton?.addEventListener('click', () => setMuted(!muted));
+settingsButton?.addEventListener('click', openSettings);
+settingsCloseButton?.addEventListener('click', closeSettings);
+settingsDialog?.addEventListener('close', () => {
+  input.setEnabled(true);
+  settingsButton?.focus();
+});
+volumeMuteButton?.addEventListener('click', () => setMuted(!muted));
+masterVolume?.addEventListener('input', () => {
+  sound.setVolume(Number(masterVolume.value) / 100);
+  updateVolumeDisplay();
+});
+updateVolumeDisplay();
 
 window.addEventListener('pointerdown', () => sound.unlock());
 window.addEventListener('keydown', (event) => {
+  if (settingsDialog?.open) return;
   sound.unlock();
   if (event.repeat) return;
   if (event.code === 'KeyR') {

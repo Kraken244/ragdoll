@@ -2,6 +2,7 @@ export interface InputHandle {
   isDown: (code: string) => boolean;
   consumeLook: () => { x: number; y: number };
   consumeZoom: () => number;
+  setEnabled: (enabled: boolean) => void;
 }
 
 export function createInput(canvas: HTMLCanvasElement): InputHandle {
@@ -10,8 +11,10 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
   let lookY = 0;
   let zoomDelta = 0;
   let pointerLocked = false;
+  let enabled = true;
 
   window.addEventListener('keydown', (event) => {
+    if (!enabled) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       event.preventDefault();
     }
@@ -41,7 +44,7 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
   });
 
   window.addEventListener('mousemove', (event) => {
-    if (!pointerLocked) return;
+    if (!enabled || !pointerLocked) return;
     lookX += event.movementX;
     lookY += event.movementY;
   });
@@ -49,7 +52,7 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
   window.addEventListener(
     'wheel',
     (event) => {
-      if (pointerLocked) zoomDelta += event.deltaY;
+      if (enabled && pointerLocked) zoomDelta += event.deltaY;
     },
     { passive: true },
   );
@@ -68,6 +71,15 @@ export function createInput(canvas: HTMLCanvasElement): InputHandle {
       const result = zoomDelta;
       zoomDelta = 0;
       return result;
+    },
+    setEnabled(nextEnabled) {
+      enabled = nextEnabled;
+      if (!enabled) {
+        keys.clear();
+        lookX = 0;
+        lookY = 0;
+        zoomDelta = 0;
+      }
     },
   };
 }

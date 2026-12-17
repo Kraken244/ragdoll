@@ -18,7 +18,6 @@
               <button id="modeBtn" type="button">Ragdoll (R)</button>
               <button id="pushBtn" type="button">Push (H)</button>
               <button id="resetBtn" type="button">Reset scene</button>
-              <button id="muteBtn" type="button">Sound: on (M)</button>
             </div>
             <p class="hint">
               Click the scene to capture the mouse.<br />
@@ -28,7 +27,43 @@
           </div>
         </details>
       </div>
+      <button id="settingsBtn" class="settings-gear" type="button" aria-label="Open settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z" />
+          <path d="m19.4 15 .05.04a1.8 1.8 0 0 1-2.55 2.55l-.04-.05a1.8 1.8 0 0 0-3.06 1.27v.14a1.8 1.8 0 0 1-3.6 0v-.06a1.8 1.8 0 0 0-3.07-1.27l-.04.05a1.8 1.8 0 1 1-2.55-2.55l.05-.04a1.8 1.8 0 0 0-1.27-3.06h-.14a1.8 1.8 0 0 1 0-3.6h.06a1.8 1.8 0 0 0 1.27-3.07l-.05-.04A1.8 1.8 0 1 1 7 2.68l.04.05a1.8 1.8 0 0 0 3.06-1.27v-.14a1.8 1.8 0 0 1 3.6 0v.06a1.8 1.8 0 0 0 3.07 1.27l.04-.05a1.8 1.8 0 1 1 2.55 2.55l-.05.04a1.8 1.8 0 0 0 1.27 3.06h.14a1.8 1.8 0 0 1 0 3.6h-.06A1.8 1.8 0 0 0 19.4 15Z" />
+        </svg>
+      </button>
     </div>
+
+    <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+      <button id="settingsCloseBtn" class="settings-gear settings-gear-dialog" type="button" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z" />
+          <path d="m19.4 15 .05.04a1.8 1.8 0 0 1-2.55 2.55l-.04-.05a1.8 1.8 0 0 0-3.06 1.27v.14a1.8 1.8 0 0 1-3.6 0v-.06a1.8 1.8 0 0 0-3.07-1.27l-.04.05a1.8 1.8 0 1 1-2.55-2.55l.05-.04a1.8 1.8 0 0 0-1.27-3.06h-.14a1.8 1.8 0 0 1 0-3.6h.06a1.8 1.8 0 0 0 1.27-3.07l-.05-.04A1.8 1.8 0 1 1 7 2.68l.04.05a1.8 1.8 0 0 0 3.06-1.27v-.14a1.8 1.8 0 0 1 3.6 0v.06a1.8 1.8 0 0 0 3.07 1.27l.04-.05a1.8 1.8 0 1 1 2.55 2.55l-.05.04a1.8 1.8 0 0 0 1.27 3.06h.14a1.8 1.8 0 0 1 0 3.6h-.06A1.8 1.8 0 0 0 19.4 15Z" />
+        </svg>
+      </button>
+      <section class="settings-card">
+        <h1 id="settingsTitle">Settings</h1>
+        <div class="settings-audio-heading">
+          <h2>Audio</h2>
+          <button id="volumeMuteBtn" class="volume-toggle" type="button" aria-label="Mute sound" aria-pressed="false">
+            <svg class="volume-on" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            <svg class="volume-off" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+        </div>
+        <label class="volume-label" for="masterVolume">
+          <span>Master Volume</span>
+          <output id="masterVolumeValue" for="masterVolume">75%</output>
+        </label>
+        <input id="masterVolume" class="volume-slider" type="range" min="0" max="100" step="1" value="75" />
+      </section>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

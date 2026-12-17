@@ -115,6 +115,150 @@ button:hover {
   background: #eef3f6;
 }
 
+.settings-gear {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  place-items: center;
+  border: 1px solid rgba(23, 32, 42, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 8px 24px rgba(23, 32, 42, 0.16);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.settings-gear svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.settings-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  overflow: auto;
+  border: 0;
+  background: transparent;
+  color: #17202a;
+}
+
+.settings-dialog::backdrop {
+  background: rgba(18, 27, 38, 0.46);
+  backdrop-filter: blur(4px);
+}
+
+.settings-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(390px, calc(100vw - 32px));
+  padding: 28px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(23, 32, 42, 0.14);
+  border-radius: 18px;
+  background: rgba(248, 250, 252, 0.97);
+  box-shadow: 0 24px 70px rgba(12, 20, 30, 0.3);
+}
+
+.settings-card h1 {
+  margin: 0 0 26px;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.settings-audio-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(23, 32, 42, 0.12);
+}
+
+.settings-audio-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.volume-toggle {
+  display: grid;
+  width: 38px;
+  min-height: 38px;
+  padding: 8px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.volume-toggle:hover {
+  background: rgba(23, 32, 42, 0.07);
+}
+
+.volume-toggle svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.volume-off,
+.volume-toggle[aria-pressed="true"] .volume-on {
+  display: none;
+}
+
+.volume-toggle[aria-pressed="true"] .volume-off {
+  display: block;
+}
+
+.volume-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 20px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#masterVolumeValue {
+  color: #435364;
+  font-variant-numeric: tabular-nums;
+}
+
+.volume-slider {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  border-radius: 999px;
+  accent-color: #1d7a68;
+  cursor: pointer;
+}
+
+.settings-gear-dialog {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+}
+
 .hint {
   margin: 12px 0 0;
   font-size: 12px;
@@ -133,5 +277,19 @@ button:hover {
 
   .panel {
     padding: 12px;
+  }
+
+  .settings-gear,
+  .settings-gear-dialog {
+    top: 8px;
+    right: 8px;
+  }
+
+  .settings-dialog {
+    padding: 16px;
+  }
+
+  .settings-card {
+    padding: 24px;
   }
 }
