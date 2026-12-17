@@ -1,6 +1,14 @@
-# Ragdoll Sandbox
+# Ragdoll v0.1.0 — First Public Build
 
-A browser physics sandbox built with Vite, TypeScript, Three.js and Rapier 3D. Control a procedurally animated mannequin in a small obstacle playground, switch it into a dynamic ragdoll at any moment, and watch it fall, collide and recover while procedurally synthesized WebAudio sounds respond to impacts and landings.
+Ragdoll v0.1.0 is the first public build of a browser-based 3D physics sandbox built with Vite, TypeScript, Three.js and Rapier 3D. Control a procedurally animated mannequin in a small obstacle playground, switch it into a dynamic ragdoll at any moment, and watch it fall, collide and recover while procedurally synthesized WebAudio sounds respond to impacts and landings.
+
+> **Status:** The project is under active development.
+
+## Screenshot
+
+![Ragdoll Sandbox · v0.1.0 · First Public Build](screenshots/overview.webp)
+
+*Ragdoll Sandbox · v0.1.0 · First Public Build*
 
 ## Features
 
