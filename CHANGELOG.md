@@ -1,31 +1,16 @@
-# Changelog
+# Ragdoll changelog
 
-All notable changes to Ragdoll are documented in this file.
+## v0.2.0 — Skyline & PhysicWorld Update
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+- **Skyline District** adds a courtyard, three rooftop heights and a sloping bridge. Switch between Skyline and Legacy Arena in Settings.
+- **Checkpoints** let you repeat a jump from the same spot, facing the same way. If you leave the map, you return to your checkpoint or the starting spot.
+- **Falls and landings** feel smoother when you switch to ragdoll mid-run. Bouncing away from a surface no longer costs health a second time for the same hit.
+- **Slow motion** lets you watch a fall at half, quarter or one-tenth speed. The camera follows the character more smoothly as the fall begins.
+- **Respawns** restore full health after a five-second countdown, even if you were playing in slow motion.
+- **Stability** improved when restarting or switching maps. Rooftops and bridge rails no longer flicker where surfaces meet.
+- **Sound settings** let you adjust the volume or mute the game.
 
-## [Unreleased]
+## v0.1.0 — First Public Build
 
-### Added
-
-- Settings menu in the HUD.
-- Master Volume slider with a range from 0% to 100%.
-- Mute / Unmute control through the speaker icon.
-- Settings remain intact when Reset Scene is used.
-
-### Screenshots
-
-- `screenshots/settings.webp`
-- `screenshots/settings-open.webp`
-
-## [0.1.0] - 2026-12-17
-
-### Added
-
-- First public browser-based 3D physics sandbox build.
-- Active character mode with walking, running, jumping and prop interaction.
-- Dynamic ragdoll mode with limited joints and segmented mannequin physics.
-- Ragdoll recovery using obstacle checks and the last safe grounded position.
-- Procedural collision and landing audio with WebAudio.
-- Third-person camera with mouse look and zoom.
-- Ragdoll Sandbox HUD with mode, push and scene reset controls.
+- Introduced the playground, movable props, running, jumping, ragdoll falls and recovery.
+- Added a third-person camera with mouse look and zoom, plus landing and collision sounds.
