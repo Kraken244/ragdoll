@@ -1,5 +1,11 @@
 # Ragdoll changelog
 
+## v0.2.1 — Contact Stability Update
+
+- **Stable crates:** stacks of crates in Legacy Arena settle without the old jitter and repeated collision sounds.
+- **Ragdoll transitions:** movable crates stay underfoot more reliably when you enter ragdoll on top of them.
+- **Object interactions:** crates have a more convincing weight while remaining fully movable.
+
 ## v0.2.0 — Skyline & PhysicWorld Update
 
 - **Skyline District** adds a courtyard, three rooftop heights and a sloping bridge. Switch between Skyline and Legacy Arena in Settings.
