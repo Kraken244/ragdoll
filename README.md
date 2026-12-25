@@ -1,8 +1,12 @@
-# Ragdoll v0.2.0 — Skyline & PhysicWorld Update
+# Ragdoll v0.2.1 — Contact Stability Update
 
 ![A mannequin beside a cyan checkpoint on a Skyline District rooftop, overlooking the bridge to the next building](screenshots/skyline-district.png)
 
 Ragdoll is a 3D physics sandbox. Pick a rooftop, save a checkpoint and see how many ways you can land the same jump.
+
+## What's new in v0.2.1
+
+Crates in Legacy Arena settle more reliably without the old jitter and repeated collision sounds. Switching to ragdoll on top of a movable crate is more stable, and the crates now feel heavier while remaining interactive.
 
 ## Try Skyline District
 
@@ -20,4 +24,4 @@ Run off the edge, hit **R** to go limp and tap **T** to watch the fall in slow m
 
 Hard landings cost health. At zero health, normal speed returns and you respawn after five seconds at your checkpoint or the map start. Restarting or switching maps clears your checkpoint.
 
-[What's new in v0.2.0](CHANGELOG.md)
+[Full changelog](CHANGELOG.md)
